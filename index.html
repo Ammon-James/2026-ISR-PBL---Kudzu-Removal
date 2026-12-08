@@ -4,16 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Kudzu & Grazing Interactive Registry</title>
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌿</text></svg>">
 
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
 
-    <!-- Leaflet CSS (via cdnjs) -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" crossorigin="" />
-
-    <!-- Leaflet Geoman CSS -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.min.css" />
+    <!-- Leaflet CSS & Geoman Polygon Drawing -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+    <link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@latest/dist/leaflet-geoman.css" />
 
     <!-- FontAwesome & Inter Font -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -24,38 +21,28 @@
 
     <style>
         body { font-family: 'Inter', sans-serif; overflow: hidden; }
-        #map { width: 100%; height: 100%; z-index: 1; background: #0f172a; }
-        .leaflet-popup-content-wrapper { padding: 0; border-radius: 12px; overflow: hidden; background: #0f172a; }
+        #map { width: 100%; height: 100%; z-index: 1; }
+        .leaflet-popup-content-wrapper { padding: 0; border-radius: 12px; overflow: hidden; }
         .leaflet-popup-content { margin: 0; width: 280px !important; }
-        .leaflet-popup-tip { background: #0f172a; }
-        .crosshair-cursor { cursor: crosshair !important; }
     </style>
 </head>
 <body class="h-full bg-slate-900 text-slate-800 flex flex-col">
 
-    <!-- System Banner for Configuration or Network Notices -->
-    <div id="systemBanner" class="hidden text-white px-4 py-2 text-xs font-semibold flex items-center justify-between z-[9999] shrink-0">
-        <span id="systemBannerText"></span>
-    </div>
-
     <!-- Header / Navbar -->
     <header class="bg-slate-900 text-white z-20 px-4 py-3 border-b border-slate-800 flex items-center justify-between shadow-md shrink-0">
-        <div class="flex items-center space-x-3 min-w-0">
-            <div class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 shrink-0">
+        <div class="flex items-center space-x-3">
+            <div class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
                 <i class="fa-solid fa-leaf text-lg"></i>
             </div>
-            <div class="min-w-0">
-                <h1 class="font-bold text-base md:text-lg leading-tight text-white truncate">Kudzu Grazing Registry</h1>
-                <p class="text-xs text-slate-400 truncate">Realtime Collaborative Map</p>
+            <div>
+                <h1 class="font-bold text-base md:text-lg leading-tight text-white">Kudzu Grazing Registry</h1>
+                <p class="text-xs text-slate-400">Realtime Collaborative Map</p>
             </div>
         </div>
 
-        <div class="flex items-center space-x-2 shrink-0">
-            <button id="toggleSidebarBtn" type="button" class="md:hidden px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-lg border border-slate-700">
-                <i class="fa-solid fa-bars"></i>
-            </button>
-            <div id="userInfo" class="hidden text-xs text-slate-300 mr-2 sm:block max-w-[160px] truncate"></div>
-            <button id="authBtn" type="button" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg transition-colors">
+        <div class="flex items-center space-x-2">
+            <div id="userInfo" class="hidden text-xs text-slate-300 mr-2 sm:block"></div>
+            <button id="authBtn" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg transition-colors">
                 Sign In
             </button>
         </div>
@@ -63,57 +50,30 @@
 
     <main class="relative flex-1 flex overflow-hidden">
         <!-- Sidebar -->
-        <aside id="sidebar" class="absolute md:relative w-80 md:w-96 h-full bg-slate-900 border-r border-slate-800 flex flex-col z-20 transition-transform duration-300 -translate-x-full md:translate-x-0 shrink-0">
-            <div class="p-4 border-b border-slate-800 space-y-2.5">
-                <div class="text-xs text-slate-400 bg-slate-800 p-2.5 rounded-lg border border-slate-700 leading-relaxed">
-                    <p><i class="fa-solid fa-paintbrush text-amber-400 mr-1"></i> <strong>Paint Kudzu Area:</strong> Click & drag to brush organic kudzu boundaries.</p>
-                    <p class="mt-1"><i class="fa-solid fa-location-dot text-emerald-400 mr-1"></i> <strong>Drop Pin:</strong> Click map to place a livestock or site marker.</p>
-                </div>
-
-                <!-- Category Filter Pills -->
-                <div class="flex gap-1.5 text-xs overflow-x-auto pb-0.5">
-                    <button type="button" class="filter-btn active px-2.5 py-1 rounded-md bg-emerald-600 text-white font-semibold shrink-0" data-filter="all">All</button>
-                    <button type="button" class="filter-btn px-2.5 py-1 rounded-md bg-slate-800 text-slate-300 hover:bg-slate-700 shrink-0" data-filter="kudzu">
-                        <i class="fa-solid fa-triangle-exclamation text-amber-400 mr-1"></i>Kudzu
-                    </button>
-                    <button type="button" class="filter-btn px-2.5 py-1 rounded-md bg-slate-800 text-slate-300 hover:bg-slate-700 shrink-0" data-filter="livestock">
-                        <i class="fa-solid fa-cow text-emerald-400 mr-1"></i>Livestock
-                    </button>
-                    <button type="button" class="filter-btn px-2.5 py-1 rounded-md bg-slate-800 text-slate-300 hover:bg-slate-700 shrink-0" data-filter="cleared">
-                        <i class="fa-solid fa-circle-check text-blue-400 mr-1"></i>Cleared
-                    </button>
+        <aside id="sidebar" class="w-80 md:w-96 h-full bg-slate-900 border-r border-slate-800 flex flex-col z-10">
+            <div class="p-4 border-b border-slate-800 space-y-3">
+                <div class="text-xs text-slate-400 bg-slate-800 p-2.5 rounded-lg border border-slate-700">
+                    <i class="fa-solid fa-draw-polygon text-emerald-400 mr-1"></i>
+                    Use the toolbar on the left of the map to draw Kudzu area polygons or place single pins.
                 </div>
             </div>
 
             <!-- List of Saved Entries -->
-            <div class="flex-1 overflow-y-auto p-3 space-y-2" id="entriesList">
+            <div class="flex-1 overflow-y-auto p-4 space-y-2.5" id="entriesList">
                 <p class="text-xs text-slate-500 text-center py-4">Loading map data...</p>
             </div>
         </aside>
 
         <!-- Map Screen -->
-        <div class="flex-1 relative h-full min-w-0">
+        <div class="flex-1 relative h-full">
             <div id="map"></div>
-
-            <!-- Map Action Controls -->
-            <div class="absolute top-3 right-3 z-[1000] flex flex-col sm:flex-row gap-2">
-                <button id="dropPinBtn" type="button" class="px-3.5 py-2.5 bg-slate-900/95 hover:bg-slate-800 text-slate-100 border border-slate-700 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 transition-all" title="Click on map to drop a single location pin">
-                    <i class="fa-solid fa-location-dot text-emerald-400"></i>
-                    <span id="dropPinBtnText">Drop Pin</span>
-                </button>
-
-                <button id="paintBrushBtn" type="button" class="px-3.5 py-2.5 bg-slate-900/95 hover:bg-slate-800 text-slate-100 border border-slate-700 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 transition-all" title="Click and drag on map to paint an organic kudzu area">
-                    <i class="fa-solid fa-paintbrush text-amber-400"></i>
-                    <span id="paintBtnText">Paint Kudzu Area</span>
-                </button>
-            </div>
         </div>
     </main>
 
     <!-- Authentication Modal -->
     <div id="authModal" class="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-[2000] hidden flex items-center justify-center p-4">
         <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-sm w-full p-6 text-slate-200 relative">
-            <button id="closeAuthModal" type="button" class="absolute top-4 right-4 text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            <button id="closeAuthModal" class="absolute top-4 right-4 text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
             <h3 class="font-bold text-lg text-white mb-1" id="authModalTitle">Account Login</h3>
             <p class="text-xs text-slate-400 mb-4">Sign in to report kudzu sites or offer livestock services</p>
 
@@ -139,7 +99,7 @@
             </form>
 
             <div class="mt-4 text-center">
-                <button id="toggleAuthMode" type="button" class="text-xs text-emerald-400 hover:underline">Need an account? Sign Up</button>
+                <button id="toggleAuthMode" class="text-xs text-emerald-400 hover:underline">Need an account? Sign Up</button>
             </div>
         </div>
     </div>
@@ -173,526 +133,65 @@
         </div>
     </div>
 
-    <!-- Leaflet JS (via cdnjs) & Geoman -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" crossorigin=""></script>
-    <script src="https://cdn.jsdelivr.net/npm/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.min.js"></script>
+    <!-- JS Libraries -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+    <script src="https://unpkg.com/@geoman-io/leaflet-geoman-free@latest/dist/leaflet-geoman.min.js"></script>
 
     <script>
-        // ==========================================
-        // PASTE YOUR SUPABASE CREDENTIALS BELOW
-        // Keep the single quotes ('') around both values!
-        // ==========================================
-        const SUPABASE_URL = 'https://ymoawcorkmtnwcmolrue.supabase.co/rest/v1/';
+        // REPLACE WITH YOUR SUPABASE CREDENTIALS
+        const SUPABASE_URL = 'https://ymoawcorkmtnwcmolrue.supabase.co';
         const SUPABASE_KEY = 'sb_publishable_6VKjR5xPYPRqSCIOJy683A_pmYwWiph';
+        const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-        let db = null;
-        let map = null;
-        let currentUser = null;
-        let activeDrawnLayer = null;
+        let map, currentUser = null, activeDrawnLayer = null;
         let isSignUp = false;
-        let activeFilter = 'all';
-        let allEntries = [];
-        let renderedLayers = [];
-
-        let isPaintMode = false;
-        let isPainting = false;
-        let isPinMode = false;
-        let paintPoints = [];
-        let tempPaintLine = null;
-
-        function initApp() {
-            setupModals();
-            setupFilters();
-
-            try {
-                initDatabase();
-                initMap();
-                setupDrawingTools();
-                if (db) {
-                    checkUser();
-                    fetchEntries();
-                }
-            } catch (err) {
-                console.error("Initialization error:", err);
-                showSystemBanner(`Startup Error: ${err.message}`, 'error');
-                document.getElementById('entriesList').innerHTML =
-                    `<p class="text-xs text-rose-400 text-center py-4">Error loading map: ${escapeHtml(err.message)}</p>`;
-            }
-        }
-
-        function showSystemBanner(message, type = 'warning') {
-            const banner = document.getElementById('systemBanner');
-            const bannerText = document.getElementById('systemBannerText');
-            banner.classList.remove('hidden', 'bg-amber-500', 'bg-rose-600');
-            banner.classList.add(type === 'error' ? 'bg-rose-600' : 'bg-amber-500');
-            const icon = type === 'error' ? 'fa-circle-xmark' : 'fa-triangle-exclamation';
-            bannerText.innerHTML = `<i class="fa-solid ${icon} mr-1.5"></i> ${message}`;
-        }
-
-        function initDatabase() {
-            const isConfigured =
-                SUPABASE_URL.startsWith('https://') &&
-                !SUPABASE_URL.includes('YOUR_SUPABASE') &&
-                SUPABASE_KEY.length > 20 &&
-                !SUPABASE_KEY.includes('YOUR_SUPABASE');
-
-            if (!isConfigured) {
-                showSystemBanner('Supabase keys not configured yet. Open index.html and replace YOUR_SUPABASE_PROJECT_URL and YOUR_SUPABASE_PUBLISHABLE_KEY.', 'warning');
-                document.getElementById('entriesList').innerHTML =
-                    `<p class="text-xs text-amber-400 text-center py-6 px-2">Map is in preview mode. Add your Supabase keys in <code>index.html</code> to load and save entries.</p>`;
-                return;
-            }
-
-            if (!window.supabase) {
-                throw new Error("Supabase SDK failed to load.");
-            }
-            db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-        }
 
         function initMap() {
-            if (typeof L === 'undefined') {
-                throw new Error("Leaflet map library failed to load.");
-            }
-
-            const worldBounds = L.latLngBounds(L.latLng(-85, -180), L.latLng(85, 180));
-
-            map = L.map('map', {
-                center: [33.7490, -84.3880],
-                zoom: 11,
-                minZoom: 4,
-                maxZoom: 18,
-                maxBounds: worldBounds,
-                maxBoundsViscosity: 1.0,
-                worldCopyJump: false
-            });
+            map = L.map('map').setView([33.7490, -84.3880], 11);
 
             L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                maxZoom: 18,
-                noWrap: true,
-                bounds: worldBounds,
-                attribution: '© OpenStreetMap'
+                maxZoom: 19,
+                attribution: '&copy; OpenStreetMap'
             }).addTo(map);
 
-            map.createPane('largePolygonsPane').style.zIndex = 410;
-            map.createPane('smallPolygonsPane').style.zIndex = 420;
-            map.createPane('pointsPane').style.zIndex = 450;
-
-            if (map.pm) {
-                map.pm.addControls({
-                    position: 'topleft',
-                    drawMarker: true,
-                    drawPolygon: true,
-                    drawRectangle: true,
-                    drawPolyline: false,
-                    drawCircle: false,
-                    drawCircleMarker: false,
-                    editMode: false,
-                    dragMode: false,
-                    cutPolygon: false,
-                    removalMode: false
-                });
-
-                map.on('pm:create', (e) => {
-                    if (!db) {
-                        alert('Configure Supabase credentials in index.html first.');
-                        map.removeLayer(e.layer);
-                        return;
-                    }
-                    if (!currentUser) {
-                        alert('Please sign in first to add map entries.');
-                        map.removeLayer(e.layer);
-                        document.getElementById('authModal').classList.remove('hidden');
-                        return;
-                    }
-                    activeDrawnLayer = e.layer;
-                    document.getElementById('detailsModal').classList.remove('hidden');
-                });
-            }
-
-            map.on('zoomend', updateMarkerScaling);
-        }
-
-        function getScaledRadius(zoom) {
-            return Math.max(3.5, Math.min(9, (zoom - 3) * 0.85));
-        }
-
-        function updateMarkerScaling() {
-            if (!map) return;
-            const newRadius = getScaledRadius(map.getZoom());
-            renderedLayers.forEach(item => {
-                if (item.isPoint && item.layer.eachLayer) {
-                    item.layer.eachLayer(subLayer => {
-                        if (typeof subLayer.setRadius === 'function') {
-                            subLayer.setRadius(newRadius);
-                        }
-                    });
-                }
-            });
-        }
-
-        function setupDrawingTools() {
-            const paintBtn = document.getElementById('paintBrushBtn');
-            const paintBtnText = document.getElementById('paintBtnText');
-            const pinBtn = document.getElementById('dropPinBtn');
-            const pinBtnText = document.getElementById('dropPinBtnText');
-            const mapContainer = document.getElementById('map');
-
-            function resetModes() {
-                isPaintMode = false;
-                isPainting = false;
-                isPinMode = false;
-                paintPoints = [];
-                if (tempPaintLine) {
-                    map.removeLayer(tempPaintLine);
-                    tempPaintLine = null;
-                }
-                map.dragging.enable();
-                mapContainer.classList.remove('crosshair-cursor');
-                paintBtn.classList.remove('bg-amber-600');
-                paintBtn.classList.add('bg-slate-900/95');
-                paintBtnText.textContent = 'Paint Kudzu Area';
-                pinBtn.classList.remove('bg-emerald-600');
-                pinBtn.classList.add('bg-slate-900/95');
-                pinBtnText.textContent = 'Drop Pin';
-            }
-
-            pinBtn.onclick = () => {
-                if (!db) return alert('Configure Supabase credentials in index.html first.');
-                if (!currentUser) return document.getElementById('authModal').classList.remove('hidden');
-
-                const wasActive = isPinMode;
-                resetModes();
-                if (!wasActive) {
-                    isPinMode = true;
-                    mapContainer.classList.add('crosshair-cursor');
-                    pinBtn.classList.replace('bg-slate-900/95', 'bg-emerald-600');
-                    pinBtnText.textContent = 'Click Map to Place (Cancel)';
-                }
-            };
-
-            map.on('click', (e) => {
-                if (!isPinMode) return;
-                activeDrawnLayer = L.marker(e.latlng).addTo(map);
-                document.getElementById('entryType').value = 'livestock';
-                document.getElementById('detailsModal').classList.remove('hidden');
-                resetModes();
+            // Configure Geoman Drawing Toolbar
+            map.pm.addControls({
+                position: 'topleft',
+                drawMarker: true,
+                drawPolygon: true,
+                drawPolyline: false,
+                drawCircle: false,
+                drawCircleMarker: false,
+                drawRectangle: true,
+                editMode: false,
+                dragMode: false,
+                cutPolygon: false,
+                removalMode: false
             });
 
-            paintBtn.onclick = () => {
-                if (!db) return alert('Configure Supabase credentials in index.html first.');
-                if (!currentUser) return document.getElementById('authModal').classList.remove('hidden');
-
-                const wasActive = isPaintMode;
-                resetModes();
-                if (!wasActive) {
-                    isPaintMode = true;
-                    map.dragging.disable();
-                    mapContainer.classList.add('crosshair-cursor');
-                    paintBtn.classList.replace('bg-slate-900/95', 'bg-amber-600');
-                    paintBtnText.textContent = 'Drag to Paint (Cancel)';
-                }
-            };
-
-            function startStroke(latlng) {
-                if (!isPaintMode) return;
-                isPainting = true;
-                paintPoints = [latlng];
-                tempPaintLine = L.polyline(paintPoints, {
-                    color: '#f59e0b',
-                    weight: 4,
-                    dashArray: '6, 6',
-                    opacity: 0.9
-                }).addTo(map);
-            }
-
-            function moveStroke(latlng) {
-                if (!isPaintMode || !isPainting || paintPoints.length === 0) return;
-                const lastPt = paintPoints[paintPoints.length - 1];
-                if (lastPt.distanceTo(latlng) > 15) {
-                    paintPoints.push(latlng);
-                    tempPaintLine.setLatLngs(paintPoints);
-                }
-            }
-
-            function endStroke() {
-                if (!isPaintMode || !isPainting) return;
-                isPainting = false;
-                if (tempPaintLine) {
-                    map.removeLayer(tempPaintLine);
-                    tempPaintLine = null;
-                }
-
-                if (paintPoints.length >= 3) {
-                    activeDrawnLayer = L.polygon(paintPoints, {
-                        color: '#f59e0b',
-                        weight: 2,
-                        dashArray: '5, 5',
-                        fillColor: '#f59e0b',
-                        fillOpacity: 0.35
-                    }).addTo(map);
-
-                    document.getElementById('entryType').value = 'kudzu';
-                    document.getElementById('detailsModal').classList.remove('hidden');
-                }
-                resetModes();
-            }
-
-            map.on('mousedown', (e) => startStroke(e.latlng));
-            map.on('mousemove', (e) => moveStroke(e.latlng));
-            map.on('mouseup', endStroke);
-            window.addEventListener('mouseup', endStroke);
-        }
-
-        function getGeometryAreaScore(geometry) {
-            if (!geometry || geometry.type === 'Point') return 0;
-            try {
-                const layer = L.geoJSON(geometry);
-                const bounds = layer.getBounds();
-                if (!bounds.isValid()) return 0;
-                return Math.abs((bounds.getNorth() - bounds.getSouth()) * (bounds.getEast() - bounds.getWest()));
-            } catch {
-                return 0;
-            }
-        }
-
-        function getCategoryMeta(type) {
-            switch (type) {
-                case 'kudzu': return { color: '#f59e0b', icon: 'fa-triangle-exclamation', label: 'Kudzu' };
-                case 'livestock': return { color: '#10b981', icon: 'fa-cow', label: 'Livestock' };
-                case 'cleared': return { color: '#3b82f6', icon: 'fa-circle-check', label: 'Cleared' };
-                default: return { color: '#94a3b8', icon: 'fa-location-dot', label: type || 'Location' };
-            }
-        }
-
-        async function fetchEntries() {
-            const { data, error } = await db.from('map_entries').select('*');
-            if (error) {
-                console.error('Error fetching entries:', error);
-                document.getElementById('entriesList').innerHTML =
-                    `<p class="text-xs text-rose-400 text-center py-4 px-2">Database waking up or unreachable: ${escapeHtml(error.message)}. Refresh in a moment.</p>`;
-                return;
-            }
-            allEntries = data || [];
-            renderEntries();
-        }
-
-        function renderEntries() {
-            if (!map) return;
-            renderedLayers.forEach(item => map.removeLayer(item.layer));
-            renderedLayers = [];
-
-            const listContainer = document.getElementById('entriesList');
-            listContainer.innerHTML = '';
-
-            const filtered = allEntries.filter(e => activeFilter === 'all' || e.type === activeFilter);
-            const sorted = [...filtered].sort((a, b) => getGeometryAreaScore(b.geometry) - getGeometryAreaScore(a.geometry));
-            const currentRadius = getScaledRadius(map.getZoom());
-
-            if (sorted.length === 0) {
-                listContainer.innerHTML = `<p class="text-xs text-slate-500 text-center py-6">No entries found for this filter.</p>`;
-                return;
-            }
-
-            sorted.forEach(entry => {
-                if (!entry.geometry) return;
-                const meta = getCategoryMeta(entry.type);
-                const isPoint = entry.geometry.type === 'Point';
-                const areaScore = getGeometryAreaScore(entry.geometry);
-                const targetPane = isPoint ? 'pointsPane' : (areaScore > 0.002 ? 'largePolygonsPane' : 'smallPolygonsPane');
-
-                let geoJsonLayer;
-                try {
-                    geoJsonLayer = L.geoJSON(entry.geometry, {
-                        style: () => ({
-                            pane: targetPane,
-                            color: meta.color,
-                            weight: 2,
-                            dashArray: entry.type === 'kudzu' ? '5, 5' : null,
-                            fillColor: meta.color,
-                            fillOpacity: isPoint ? 0.9 : 0.28
-                        }),
-                        pointToLayer: (feature, latlng) => L.circleMarker(latlng, {
-                            pane: 'pointsPane',
-                            radius: currentRadius,
-                            fillColor: meta.color,
-                            color: '#ffffff',
-                            weight: 1.5,
-                            fillOpacity: 0.95
-                        })
-                    }).addTo(map);
-                } catch {
+            // Handle shape drawing
+            map.on('pm:create', (e) => {
+                if (!currentUser) {
+                    alert('Please log in to save entries to the shared map.');
+                    map.removeLayer(e.layer);
+                    openAuthModal();
                     return;
                 }
-
-                geoJsonLayer.on('mouseover', function () {
-                    if (!isPoint) this.setStyle({ fillOpacity: 0.48, weight: 3 });
-                });
-                geoJsonLayer.on('mouseout', function () {
-                    if (!isPoint) this.setStyle({ fillOpacity: 0.28, weight: 2 });
-                });
-
-                const canDelete = currentUser && currentUser.id === entry.user_id;
-
-                geoJsonLayer.bindPopup(`
-                    <div class="p-3.5 bg-slate-900 text-white rounded-lg">
-                        <div class="flex items-center gap-1.5 mb-1">
-                            <i class="fa-solid ${meta.icon} text-xs" style="color:${meta.color}"></i>
-                            <span class="text-[10px] font-bold uppercase tracking-wider" style="color:${meta.color}">${meta.label}</span>
-                        </div>
-                        <h4 class="font-bold text-sm text-white break-words">${escapeHtml(entry.title)}</h4>
-                        <p class="text-xs text-slate-300 mt-1 break-words">${escapeHtml(entry.description || 'No notes provided.')}</p>
-                        ${canDelete ? `
-                            <div class="mt-2.5 pt-2 border-t border-slate-800 flex justify-end">
-                                <button type="button" onclick="deleteEntry('${entry.id}')" class="text-xs text-rose-400 hover:text-rose-300 font-medium flex items-center gap-1">
-                                    <i class="fa-solid fa-trash-can"></i> Delete
-                                </button>
-                            </div>
-                        ` : ''}
-                    </div>
-                `);
-
-                renderedLayers.push({ id: entry.id, layer: geoJsonLayer, isPoint });
-
-                const card = document.createElement('div');
-                card.className = "bg-slate-800/90 p-3 rounded-xl border border-slate-700/60 cursor-pointer hover:border-emerald-500 transition-colors overflow-hidden";
-                card.innerHTML = `
-                    <div class="flex items-center gap-2.5 min-w-0">
-                        <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style="background-color: ${meta.color}22; color: ${meta.color}">
-                            <i class="fa-solid ${meta.icon} text-sm"></i>
-                        </div>
-                        <div class="flex-1 min-w-0">
-                            <div class="flex items-center justify-between gap-1.5">
-                                <h4 class="font-semibold text-sm text-slate-100 truncate" title="${escapeHtml(entry.title)}">${escapeHtml(entry.title)}</h4>
-                                <span class="text-[10px] text-slate-400 shrink-0"><i class="fa-solid ${isPoint ? 'fa-location-dot' : 'fa-draw-polygon'}"></i></span>
-                            </div>
-                            <span class="text-[10px] font-semibold uppercase tracking-wider block truncate" style="color: ${meta.color}">${meta.label}</span>
-                        </div>
-                    </div>
-                    ${entry.description ? `<p class="text-xs text-slate-400 mt-2 line-clamp-2 break-words">${escapeHtml(entry.description)}</p>` : ''}
-                `;
-
-                card.onclick = () => {
-                    const bounds = geoJsonLayer.getBounds();
-                    if (bounds.isValid()) {
-                        map.fitBounds(bounds, { maxZoom: 15, padding: [40, 40] });
-                    }
-                    geoJsonLayer.openPopup();
-                    if (window.innerWidth < 768) {
-                        document.getElementById('sidebar').classList.add('-translate-x-full');
-                    }
-                };
-                listContainer.appendChild(card);
-            });
-        }
-
-        window.deleteEntry = async function (id) {
-            if (!db || !confirm('Delete this map entry?')) return;
-            const { error } = await db.from('map_entries').delete().eq('id', id);
-            if (error) alert('Delete failed: ' + error.message);
-            else fetchEntries();
-        };
-
-        function setupFilters() {
-            document.querySelectorAll('.filter-btn').forEach(btn => {
-                btn.onclick = () => {
-                    document.querySelectorAll('.filter-btn').forEach(b => {
-                        b.classList.remove('bg-emerald-600', 'text-white', 'font-semibold');
-                        b.classList.add('bg-slate-800', 'text-slate-300');
-                    });
-                    btn.classList.replace('bg-slate-800', 'bg-emerald-600');
-                    btn.classList.add('text-white', 'font-semibold');
-                    activeFilter = btn.dataset.filter;
-                    renderEntries();
-                };
+                activeDrawnLayer = e.layer;
+                document.getElementById('detailsModal').classList.remove('hidden');
             });
 
-            document.getElementById('toggleSidebarBtn').onclick = () => {
-                document.getElementById('sidebar').classList.toggle('-translate-x-full');
-            };
+            checkUser();
+            fetchEntries();
         }
 
-        function setupModals() {
-            document.getElementById('authBtn').onclick = () => {
-                if (!db) return alert('Configure Supabase credentials in index.html first.');
-                document.getElementById('authModal').classList.remove('hidden');
-            };
-
-            document.getElementById('closeAuthModal').onclick = () => {
-                document.getElementById('authModal').classList.add('hidden');
-            };
-
-            document.getElementById('toggleAuthMode').onclick = () => {
-                isSignUp = !isSignUp;
-                document.getElementById('authModalTitle').textContent = isSignUp ? 'Create Account' : 'Account Login';
-                document.getElementById('authSubmitBtn').textContent = isSignUp ? 'Sign Up' : 'Sign In';
-                document.getElementById('roleSelectContainer').classList.toggle('hidden', !isSignUp);
-                document.getElementById('toggleAuthMode').textContent = isSignUp ? 'Existing user? Sign In' : 'Need an account? Sign Up';
-            };
-
-            document.getElementById('authForm').onsubmit = async (e) => {
-                e.preventDefault();
-                if (!db) return;
-                const email = document.getElementById('authEmail').value.trim();
-                const password = document.getElementById('authPassword').value;
-
-                if (isSignUp) {
-                    const role = document.getElementById('authRole').value;
-                    const { data, error } = await db.auth.signUp({ email, password });
-                    if (error) return alert(error.message);
-                    if (data && data.user) {
-                        await db.from('profiles').upsert([{ id: data.user.id, email, role }]);
-                        alert('Account created successfully!');
-                    }
-                } else {
-                    const { error } = await db.auth.signInWithPassword({ email, password });
-                    if (error) return alert(error.message);
-                }
-                document.getElementById('authModal').classList.add('hidden');
-            };
-
-            document.getElementById('detailsForm').onsubmit = async (e) => {
-                e.preventDefault();
-                if (!db || !activeDrawnLayer || !currentUser) return;
-
-                const title = document.getElementById('entryTitle').value.trim();
-                const type = document.getElementById('entryType').value;
-                const description = document.getElementById('entryDesc').value.trim();
-                const geometry = activeDrawnLayer.toGeoJSON().geometry;
-
-                const { error } = await db.from('map_entries').insert([{
-                    user_id: currentUser.id,
-                    title,
-                    type,
-                    description,
-                    geometry
-                }]);
-
-                if (error) {
-                    alert('Save failed: ' + error.message);
-                } else {
-                    map.removeLayer(activeDrawnLayer);
-                    activeDrawnLayer = null;
-                    fetchEntries();
-                    document.getElementById('detailsModal').classList.add('hidden');
-                    document.getElementById('detailsForm').reset();
-                }
-            };
-
-            document.getElementById('cancelSaveBtn').onclick = () => {
-                if (activeDrawnLayer && map) map.removeLayer(activeDrawnLayer);
-                activeDrawnLayer = null;
-                document.getElementById('detailsModal').classList.add('hidden');
-                document.getElementById('detailsForm').reset();
-            };
-        }
-
+        // Check authentication state
         async function checkUser() {
             const { data: { session } } = await db.auth.getSession();
             updateAuthUI(session ? session.user : null);
 
             db.auth.onAuthStateChange((_event, session) => {
                 updateAuthUI(session ? session.user : null);
-                renderEntries();
             });
         }
 
@@ -709,25 +208,124 @@
             } else {
                 userInfo.classList.add('hidden');
                 authBtn.textContent = 'Sign In';
-                authBtn.onclick = () => document.getElementById('authModal').classList.remove('hidden');
+                authBtn.onclick = openAuthModal;
             }
         }
 
-        function escapeHtml(str) {
-            return String(str || '').replace(/[&<>"']/g, m => ({
-                '&': '&',
-                '<': '<',
-                '>': '>',
-                '"': '"',
-                "'": '''
-            }[m]));
+        function openAuthModal() {
+            document.getElementById('authModal').classList.remove('hidden');
         }
 
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', initApp);
-        } else {
-            initApp();
+        document.getElementById('closeAuthModal').onclick = () => {
+            document.getElementById('authModal').classList.add('hidden');
+        };
+
+        document.getElementById('toggleAuthMode').onclick = () => {
+            isSignUp = !isSignUp;
+            document.getElementById('authModalTitle').textContent = isSignUp ? 'Create Account' : 'Account Login';
+            document.getElementById('authSubmitBtn').textContent = isSignUp ? 'Sign Up' : 'Sign In';
+            document.getElementById('roleSelectContainer').classList.toggle('hidden', !isSignUp);
+            document.getElementById('toggleAuthMode').textContent = isSignUp ? 'Existing user? Sign In' : 'Need an account? Sign Up';
+        };
+
+        document.getElementById('authForm').onsubmit = async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('authEmail').value;
+            const password = document.getElementById('authPassword').value;
+
+            if (isSignUp) {
+                const role = document.getElementById('authRole').value;
+                const { data, error } = await db.auth.signUp({ email, password });
+                if (error) return alert(error.message);
+                if (data.user) {
+                    await db.from('profiles').insert([{ id: data.user.id, email, role }]);
+                    alert('Account created successfully!');
+                }
+            } else {
+                const { error } = await db.auth.signInWithPassword({ email, password });
+                if (error) return alert(error.message);
+            }
+            document.getElementById('authModal').classList.add('hidden');
+        };
+
+        // Fetch entries from Supabase
+        async function fetchEntries() {
+            const { data, error } = await db.from('map_entries').select('*');
+            if (error) return console.error('Error fetching entries:', error);
+
+            const listContainer = document.getElementById('entriesList');
+            listContainer.innerHTML = '';
+
+            data.forEach(entry => {
+                const color = entry.type === 'kudzu' ? '#f59e0b' : entry.type === 'livestock' ? '#10b981' : '#3b82f6';
+
+                const geoJsonLayer = L.geoJSON(entry.geometry, {
+                    style: () => ({ color: color, weight: 3, fillOpacity: 0.4 }),
+                    pointToLayer: (feature, latlng) => L.circleMarker(latlng, { radius: 8, fillColor: color, color: '#ffffff', weight: 2, fillOpacity: 0.9 })
+                }).addTo(map);
+
+                geoJsonLayer.bindPopup(`
+                    <div class="p-3 bg-slate-900 text-white rounded-lg">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-400">${entry.type}</span>
+                        <h4 class="font-bold text-sm text-white">${escapeHtml(entry.title)}</h4>
+                        <p class="text-xs text-slate-300 mt-1">${escapeHtml(entry.description || '')}</p>
+                    </div>
+                `);
+
+                const card = document.createElement('div');
+                card.className = "bg-slate-800 p-3 rounded-xl border border-slate-700/60 cursor-pointer hover:border-emerald-500 transition-colors";
+                card.innerHTML = `
+                    <h4 class="font-semibold text-sm text-slate-100">${escapeHtml(entry.title)}</h4>
+                    <span class="text-[10px] font-medium text-emerald-400 uppercase tracking-wider">${entry.type}</span>
+                    ${entry.description ? `<p class="text-xs text-slate-400 mt-1 line-clamp-2">${escapeHtml(entry.description)}</p>` : ''}
+                `;
+                card.onclick = () => {
+                    map.fitBounds(geoJsonLayer.getBounds(), { maxZoom: 15 });
+                    geoJsonLayer.openPopup();
+                };
+                listContainer.appendChild(card);
+            });
         }
+
+        // Save entry form submit
+        document.getElementById('detailsForm').onsubmit = async (e) => {
+            e.preventDefault();
+            if (!activeDrawnLayer || !currentUser) return;
+
+            const title = document.getElementById('entryTitle').value.trim();
+            const type = document.getElementById('entryType').value;
+            const description = document.getElementById('entryDesc').value.trim();
+            const geometry = activeDrawnLayer.toGeoJSON().geometry;
+
+            const { error } = await db.from('map_entries').insert([{
+                user_id: currentUser.id,
+                title,
+                type,
+                description,
+                geometry
+            }]);
+
+            if (error) {
+                alert('Save failed: ' + error.message);
+            } else {
+                map.removeLayer(activeDrawnLayer);
+                fetchEntries();
+                document.getElementById('detailsModal').classList.add('hidden');
+                document.getElementById('detailsForm').reset();
+            }
+        };
+
+        document.getElementById('cancelSaveBtn').onclick = () => {
+            if (activeDrawnLayer) map.removeLayer(activeDrawnLayer);
+            document.getElementById('detailsModal').classList.add('hidden');
+            document.getElementById('detailsForm').reset();
+        };
+
+        function escapeHtml(str) {
+            return (str || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));
+        }
+
+        window.onload = initMap;
     </script>
 </body>
 </html>
