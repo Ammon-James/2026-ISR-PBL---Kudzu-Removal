@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Kudzu & Grazing Interactive Registry</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌿</text></svg>">
 
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -21,28 +22,39 @@
 
     <style>
         body { font-family: 'Inter', sans-serif; overflow: hidden; }
-        #map { width: 100%; height: 100%; z-index: 1; }
-        .leaflet-popup-content-wrapper { padding: 0; border-radius: 12px; overflow: hidden; }
-        .leaflet-popup-content { margin: 0; width: 280px !important; }
+        #map { width: 100%; height: 100%; z-index: 1; background: #0f172a; }
+        .leaflet-popup-content-wrapper { padding: 0; border-radius: 12px; overflow: hidden; background: #0f172a; }
+        .leaflet-popup-content { margin: 0; width: 290px !important; }
+        .leaflet-popup-tip { background: #0f172a; }
+        .paint-cursor { cursor: crosshair !important; }
     </style>
 </head>
 <body class="h-full bg-slate-900 text-slate-800 flex flex-col">
 
-    <!-- Header / Navbar -->
+    <!-- Config Reminder Banner (hidden once keys are pasted) -->
+    <div id="configBanner" class="hidden bg-amber-500 text-slate-950 px-4 py-2 text-xs font-semibold z-30 shrink-0">
+        <i class="fa-solid fa-triangle-exclamation mr-1.5"></i>
+        Paste your <code>SUPABASE_URL</code> and <code>SUPABASE_KEY</code> inside <code>index.html</code> to enable saving and loading.
+    </div>
+
+    <!-- Navbar -->
     <header class="bg-slate-900 text-white z-20 px-4 py-3 border-b border-slate-800 flex items-center justify-between shadow-md shrink-0">
-        <div class="flex items-center space-x-3">
-            <div class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
+        <div class="flex items-center space-x-3 min-w-0">
+            <div class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 shrink-0">
                 <i class="fa-solid fa-leaf text-lg"></i>
             </div>
-            <div>
-                <h1 class="font-bold text-base md:text-lg leading-tight text-white">Kudzu Grazing Registry</h1>
-                <p class="text-xs text-slate-400">Realtime Collaborative Map</p>
+            <div class="min-w-0">
+                <h1 class="font-bold text-base md:text-lg leading-tight text-white truncate">Kudzu Grazing Registry</h1>
+                <p class="text-xs text-slate-400 truncate">Realtime Collaborative Map</p>
             </div>
         </div>
 
-        <div class="flex items-center space-x-2">
-            <div id="userInfo" class="hidden text-xs text-slate-300 mr-2 sm:block"></div>
-            <button id="authBtn" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg transition-colors">
+        <div class="flex items-center space-x-2 shrink-0">
+            <button id="toggleSidebarBtn" type="button" class="md:hidden px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-lg border border-slate-700">
+                <i class="fa-solid fa-bars"></i>
+            </button>
+            <div id="userInfo" class="hidden text-xs text-slate-300 mr-2 sm:block max-w-[160px] truncate"></div>
+            <button id="authBtn" type="button" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg transition-colors">
                 Sign In
             </button>
         </div>
@@ -50,32 +62,54 @@
 
     <main class="relative flex-1 flex overflow-hidden">
         <!-- Sidebar -->
-        <aside id="sidebar" class="w-80 md:w-96 h-full bg-slate-900 border-r border-slate-800 flex flex-col z-10">
-            <div class="p-4 border-b border-slate-800 space-y-3">
-                <div class="text-xs text-slate-400 bg-slate-800 p-2.5 rounded-lg border border-slate-700">
-                    <i class="fa-solid fa-draw-polygon text-emerald-400 mr-1"></i>
-                    Use the toolbar on the left of the map to draw Kudzu area polygons or place single pins.
+        <aside id="sidebar" class="absolute md:relative w-80 md:w-96 h-full bg-slate-900 border-r border-slate-800 flex flex-col z-20 transition-transform duration-300 -translate-x-full md:translate-x-0 shrink-0">
+            <div class="p-4 border-b border-slate-800 space-y-2.5">
+                <div class="text-xs text-slate-400 bg-slate-800 p-2.5 rounded-lg border border-slate-700 leading-relaxed">
+                    <p><i class="fa-solid fa-paintbrush text-amber-400 mr-1"></i> <strong>Paint Kudzu:</strong> Drag on the map to brush organic kudzu boundaries.</p>
+                    <p class="mt-1"><i class="fa-solid fa-draw-polygon text-emerald-400 mr-1"></i> <strong>Toolbar:</strong> Drop exact pins or draw polygons.</p>
+                </div>
+
+                <!-- Category Filters -->
+                <div class="flex gap-1.5 text-xs overflow-x-auto pb-0.5">
+                    <button type="button" class="filter-btn active px-2.5 py-1 rounded-md bg-emerald-600 text-white font-semibold shrink-0" data-filter="all">All</button>
+                    <button type="button" class="filter-btn px-2.5 py-1 rounded-md bg-slate-800 text-slate-300 hover:bg-slate-700 shrink-0" data-filter="kudzu">
+                        <i class="fa-solid fa-triangle-exclamation text-amber-400 mr-1"></i>Kudzu
+                    </button>
+                    <button type="button" class="filter-btn px-2.5 py-1 rounded-md bg-slate-800 text-slate-300 hover:bg-slate-700 shrink-0" data-filter="livestock">
+                        <i class="fa-solid fa-cow text-emerald-400 mr-1"></i>Livestock
+                    </button>
+                    <button type="button" class="filter-btn px-2.5 py-1 rounded-md bg-slate-800 text-slate-300 hover:bg-slate-700 shrink-0" data-filter="cleared">
+                        <i class="fa-solid fa-circle-check text-blue-400 mr-1"></i>Cleared
+                    </button>
                 </div>
             </div>
 
-            <!-- List of Saved Entries -->
-            <div class="flex-1 overflow-y-auto p-4 space-y-2.5" id="entriesList">
-                <p class="text-xs text-slate-500 text-center py-4">Loading map data...</p>
+            <!-- Entries List -->
+            <div class="flex-1 overflow-y-auto p-3 space-y-2" id="entriesList">
+                <p class="text-xs text-slate-500 text-center py-4">Loading map entries...</p>
             </div>
         </aside>
 
-        <!-- Map Screen -->
-        <div class="flex-1 relative h-full">
+        <!-- Map Container -->
+        <div class="flex-1 relative h-full min-w-0">
             <div id="map"></div>
+
+            <!-- Organic Paint Brush Button -->
+            <div class="absolute top-3 right-3 z-[1000]">
+                <button id="paintBrushBtn" type="button" class="px-3.5 py-2.5 bg-slate-900/95 hover:bg-slate-800 text-slate-100 border border-slate-700 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 transition-all">
+                    <i class="fa-solid fa-paintbrush text-amber-400"></i>
+                    <span id="paintBtnText">Paint Kudzu</span>
+                </button>
+            </div>
         </div>
     </main>
 
-    <!-- Authentication Modal -->
+    <!-- Auth Modal -->
     <div id="authModal" class="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-[2000] hidden flex items-center justify-center p-4">
         <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-sm w-full p-6 text-slate-200 relative">
-            <button id="closeAuthModal" class="absolute top-4 right-4 text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            <button id="closeAuthModal" type="button" class="absolute top-4 right-4 text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
             <h3 class="font-bold text-lg text-white mb-1" id="authModalTitle">Account Login</h3>
-            <p class="text-xs text-slate-400 mb-4">Sign in to report kudzu sites or offer livestock services</p>
+            <p class="text-xs text-slate-400 mb-4">Sign in to report kudzu sites or register livestock</p>
 
             <form id="authForm" class="space-y-3">
                 <div>
@@ -89,8 +123,8 @@
                 <div id="roleSelectContainer" class="hidden">
                     <label class="block text-xs uppercase font-semibold text-slate-400 mb-1">Role</label>
                     <select id="authRole" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white">
-                        <option value="landowner">Landowner (Reporting Kudzu)</option>
-                        <option value="livestock_owner">Livestock Owner (Providing Animals)</option>
+                        <option value="landowner">Landowner (Has Kudzu)</option>
+                        <option value="livestock_owner">Livestock Owner (Provides Grazing)</option>
                     </select>
                 </div>
                 <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-sm font-semibold transition-colors mt-2" id="authSubmitBtn">
@@ -99,62 +133,97 @@
             </form>
 
             <div class="mt-4 text-center">
-                <button id="toggleAuthMode" class="text-xs text-emerald-400 hover:underline">Need an account? Sign Up</button>
+                <button id="toggleAuthMode" type="button" class="text-xs text-emerald-400 hover:underline">Need an account? Sign Up</button>
             </div>
         </div>
     </div>
 
-    <!-- Entry Details Modal -->
+    <!-- Add Details Modal -->
     <div id="detailsModal" class="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-[2000] hidden flex items-center justify-center p-4">
         <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 text-slate-200">
-            <h3 class="font-bold text-lg text-white mb-2">Save Location Details</h3>
+            <h3 class="font-bold text-lg text-white mb-2">Save New Map Entry</h3>
             <form id="detailsForm" class="space-y-3">
                 <div>
                     <label class="block text-xs uppercase font-semibold text-slate-400 mb-1">Title *</label>
-                    <input type="text" id="entryTitle" required placeholder="e.g. 2-Acre Kudzu Patch or Goat Herd Team" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
+                    <input type="text" id="entryTitle" required placeholder="e.g. 3-Acre Kudzu Patch" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
                 </div>
                 <div>
                     <label class="block text-xs uppercase font-semibold text-slate-400 mb-1">Category</label>
                     <select id="entryType" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white">
-                        <option value="kudzu">Kudzu Infestation</option>
+                        <option value="kudzu">Kudzu Area / Site</option>
                         <option value="livestock">Livestock Provider</option>
-                        <option value="cleared">Cleared Site</option>
+                        <option value="cleared">Cleared Land</option>
                     </select>
                 </div>
                 <div>
-                    <label class="block text-xs uppercase font-semibold text-slate-400 mb-1">Description / Contact Notes</label>
-                    <textarea id="entryDesc" rows="3" placeholder="Provide details (acres, terrain type, herd size, contact info)..." class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500 resize-none"></textarea>
+                    <label class="block text-xs uppercase font-semibold text-slate-400 mb-1">Description / Notes</label>
+                    <textarea id="entryDesc" rows="3" placeholder="Add terrain info, livestock count, or contact info..." class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500 resize-none"></textarea>
                 </div>
                 <div class="flex justify-end gap-2 pt-2">
                     <button type="button" id="cancelSaveBtn" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-semibold">Discard</button>
-                    <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold">Save Entry</button>
+                    <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold">Save to Map</button>
                 </div>
             </form>
         </div>
     </div>
 
-    <!-- JS Libraries -->
+    <!-- Scripts -->
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
     <script src="https://unpkg.com/@geoman-io/leaflet-geoman-free@latest/dist/leaflet-geoman.min.js"></script>
 
     <script>
-        // REPLACE WITH YOUR SUPABASE CREDENTIALS
-        const SUPABASE_URL = 'https://ymoawcorkmtnwcmolrue.supabase.co';
-        const SUPABASE_KEY = 'sb_publishable_6VKjR5xPYPRqSCIOJy683A_pmYwWiph';
-        const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+        // ==========================================
+        // PASTE YOUR SUPABASE CREDENTIALS BELOW
+        // Keep the single quotes ('') around both values!
+        // ==========================================
+        const SUPABASE_URL = 'YOUR_SUPABASE_PROJECT_ID';
+        const SUPABASE_KEY = 'YOUR_SUPABASE_ANON_KEY';
 
-        let map, currentUser = null, activeDrawnLayer = null;
+        let db = null;
+        if (SUPABASE_URL.startsWith('https://') && !SUPABASE_URL.includes('YOUR_SUPABASE')) {
+            db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+        }
+
+        let map;
+        let currentUser = null;
+        let activeDrawnLayer = null;
         let isSignUp = false;
+        let activeFilter = 'all';
+        let allEntries = [];
+        let renderedItems = [];
+        let pointMarkers = [];
+
+        // Paint Brush State
+        let isPaintMode = false;
+        let isPainting = false;
+        let paintPoints = [];
+        let tempPaintLine = null;
 
         function initMap() {
-            map = L.map('map').setView([33.7490, -84.3880], 11);
+            if (!db) {
+                document.getElementById('configBanner').classList.remove('hidden');
+            }
+
+            // Limit camera pan & zoom and prevent infinite horizontal map looping
+            const singleWorldBounds = [[-85, -180], [85, 180]];
+
+            map = L.map('map', {
+                center: [33.7490, -84.3880],
+                zoom: 11,
+                minZoom: 4,
+                maxZoom: 18,
+                maxBounds: singleWorldBounds,
+                maxBoundsViscosity: 0.9,
+                worldCopyJump: false
+            });
 
             L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                maxZoom: 19,
-                attribution: '&copy; OpenStreetMap'
+                maxZoom: 18,
+                noWrap: true,
+                attribution: '© OpenStreetMap'
             }).addTo(map);
 
-            // Configure Geoman Drawing Toolbar
+            // Leaflet Geoman Drawing Controls
             map.pm.addControls({
                 position: 'topleft',
                 drawMarker: true,
@@ -169,10 +238,15 @@
                 removalMode: false
             });
 
-            // Handle shape drawing
+            // Capture drawn shape or marker
             map.on('pm:create', (e) => {
+                if (!db) {
+                    alert('Please paste your Supabase URL and Key in index.html first.');
+                    map.removeLayer(e.layer);
+                    return;
+                }
                 if (!currentUser) {
-                    alert('Please log in to save entries to the shared map.');
+                    alert('Please log in to save entries to the map!');
                     map.removeLayer(e.layer);
                     openAuthModal();
                     return;
@@ -181,17 +255,125 @@
                 document.getElementById('detailsModal').classList.remove('hidden');
             });
 
+            // Rescale point markers dynamically on zoom so they stay compact when zoomed out
+            map.on('zoomend', () => {
+                const newRadius = getMarkerRadius(map.getZoom());
+                pointMarkers.forEach(marker => marker.setRadius(newRadius));
+            });
+
+            setupPaintTool();
+            setupFilters();
             checkUser();
             fetchEntries();
         }
 
-        // Check authentication state
+        // Dynamic radius scaling based on zoom level
+        function getMarkerRadius(zoom) {
+            if (zoom <= 5) return 3;
+            if (zoom <= 8) return 4.5;
+            if (zoom <= 11) return 6;
+            if (zoom <= 14) return 7.5;
+            return 9;
+        }
+
+        // Organic Freehand Paint Feature
+        function setupPaintTool() {
+            const paintBtn = document.getElementById('paintBrushBtn');
+            const paintBtnText = document.getElementById('paintBtnText');
+            const mapEl = document.getElementById('map');
+
+            function stopPaintMode() {
+                isPaintMode = false;
+                isPainting = false;
+                paintPoints = [];
+                if (tempPaintLine) {
+                    map.removeLayer(tempPaintLine);
+                    tempPaintLine = null;
+                }
+                map.dragging.enable();
+                mapEl.classList.remove('paint-cursor');
+                paintBtn.classList.remove('bg-amber-600');
+                paintBtn.classList.add('bg-slate-900/95');
+                paintBtnText.textContent = 'Paint Kudzu';
+            }
+
+            paintBtn.onclick = () => {
+                if (!db) return alert('Please paste your Supabase URL and Key in index.html first.');
+                if (!currentUser) {
+                    alert('Please log in to paint kudzu areas!');
+                    return openAuthModal();
+                }
+
+                if (isPaintMode) {
+                    stopPaintMode();
+                } else {
+                    isPaintMode = true;
+                    map.dragging.disable();
+                    mapEl.classList.add('paint-cursor');
+                    paintBtn.classList.remove('bg-slate-900/95');
+                    paintBtn.classList.add('bg-amber-600');
+                    paintBtnText.textContent = 'Drag to Paint (Cancel)';
+                }
+            };
+
+            map.on('mousedown', (e) => {
+                if (!isPaintMode) return;
+                isPainting = true;
+                paintPoints = [e.latlng];
+                tempPaintLine = L.polyline(paintPoints, {
+                    color: '#f59e0b',
+                    weight: 4,
+                    dashArray: '6, 6',
+                    lineCap: 'round',
+                    lineJoin: 'round'
+                }).addTo(map);
+            });
+
+            map.on('mousemove', (e) => {
+                if (!isPaintMode || !isPainting || paintPoints.length === 0) return;
+                const lastPoint = paintPoints[paintPoints.length - 1];
+                if (lastPoint.distanceTo(e.latlng) > 12) {
+                    paintPoints.push(e.latlng);
+                    tempPaintLine.setLatLngs(paintPoints);
+                }
+            });
+
+            map.on('mouseup', () => {
+                if (!isPaintMode || !isPainting) return;
+                isPainting = false;
+
+                if (tempPaintLine) {
+                    map.removeLayer(tempPaintLine);
+                    tempPaintLine = null;
+                }
+
+                if (paintPoints.length >= 3) {
+                    activeDrawnLayer = L.polygon(paintPoints, {
+                        color: '#f59e0b',
+                        weight: 2,
+                        dashArray: '6, 6',
+                        lineCap: 'round',
+                        lineJoin: 'round',
+                        fillColor: '#f59e0b',
+                        fillOpacity: 0.25
+                    }).addTo(map);
+
+                    document.getElementById('entryType').value = 'kudzu';
+                    document.getElementById('detailsModal').classList.remove('hidden');
+                }
+                stopPaintMode();
+            });
+        }
+
+        // Auth Logic
         async function checkUser() {
+            if (!db) return;
             const { data: { session } } = await db.auth.getSession();
             updateAuthUI(session ? session.user : null);
 
             db.auth.onAuthStateChange((_event, session) => {
                 updateAuthUI(session ? session.user : null);
+                renderEntries();
             });
         }
 
@@ -230,6 +412,7 @@
 
         document.getElementById('authForm').onsubmit = async (e) => {
             e.preventDefault();
+            if (!db) return alert('Please paste your Supabase URL and Key in index.html first.');
             const email = document.getElementById('authEmail').value;
             const password = document.getElementById('authPassword').value;
 
@@ -238,8 +421,8 @@
                 const { data, error } = await db.auth.signUp({ email, password });
                 if (error) return alert(error.message);
                 if (data.user) {
-                    await db.from('profiles').insert([{ id: data.user.id, email, role }]);
-                    alert('Account created successfully!');
+                    await db.from('profiles').upsert([{ id: data.user.id, email, role }]);
+                    alert('Signup successful!');
                 }
             } else {
                 const { error } = await db.auth.signInWithPassword({ email, password });
@@ -248,49 +431,226 @@
             document.getElementById('authModal').classList.add('hidden');
         };
 
-        // Fetch entries from Supabase
+        // Helpers for Sorting & Overlapping Selection
+        function getAreaScore(geometry) {
+            if (!geometry || geometry.type === 'Point') return 0;
+            try {
+                const bounds = L.geoJSON(geometry).getBounds();
+                return Math.abs((bounds.getNorth() - bounds.getSouth()) * (bounds.getEast() - bounds.getWest()));
+            } catch {
+                return 0;
+            }
+        }
+
+        function isPointInRing(lat, lng, ring) {
+            let inside = false;
+            for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+                const xi = ring[i][1], yi = ring[i][0];
+                const xj = ring[j][1], yj = ring[j][0];
+                const intersect = ((yi > lng) !== (yj > lng)) &&
+                    (lat < (xj - xi) * (lng - yi) / (yj - yi) + xi);
+                if (intersect) inside = !inside;
+            }
+            return inside;
+        }
+
+        function isEntryUnderClick(entry, latlng) {
+            const geom = entry.geometry;
+            if (!geom) return false;
+            if (geom.type === 'Point') {
+                const pt = L.latLng(geom.coordinates[1], geom.coordinates[0]);
+                return map.latLngToContainerPoint(pt).distanceTo(map.latLngToContainerPoint(latlng)) <= 14;
+            }
+            if (geom.type === 'Polygon' && geom.coordinates && geom.coordinates[0]) {
+                return isPointInRing(latlng.lat, latlng.lng, geom.coordinates[0]);
+            }
+            if (geom.type === 'MultiPolygon' && geom.coordinates) {
+                return geom.coordinates.some(poly => poly[0] && isPointInRing(latlng.lat, latlng.lng, poly[0]));
+            }
+            return false;
+        }
+
+        function buildPopupHtml(entriesList) {
+            const sections = entriesList.map(entry => {
+                const color = entry.type === 'kudzu' ? '#f59e0b' : entry.type === 'livestock' ? '#10b981' : '#3b82f6';
+                const canDelete = currentUser && currentUser.id === entry.user_id;
+                return `
+                    <div class="py-2.5 first:pt-0 last:pb-0 border-b last:border-b-0 border-slate-800">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[10px] font-bold uppercase tracking-wider" style="color:${color}">${escapeHtml(entry.type)}</span>
+                            ${canDelete ? `<button type="button" onclick="deleteEntry('${entry.id}')" class="text-[10px] text-rose-400 hover:text-rose-300"><i class="fa-solid fa-trash-can"></i> Delete</button>` : ''}
+                        </div>
+                        <h4 class="font-bold text-sm text-white break-words mt-0.5">${escapeHtml(entry.title)}</h4>
+                        ${entry.description ? `<p class="text-xs text-slate-300 mt-1 break-words">${escapeHtml(entry.description)}</p>` : ''}
+                    </div>
+                `;
+            }).join('');
+
+            const headerNote = entriesList.length > 1
+                ? `<div class="text-[10px] text-slate-400 bg-slate-800/80 px-2.5 py-1 rounded mb-2">${entriesList.length} overlapping entries at this location</div>`
+                : '';
+
+            return `<div class="p-3.5 bg-slate-900 text-white rounded-lg max-h-64 overflow-y-auto">${headerNote}${sections}</div>`;
+        }
+
+        // Data Management Functions
         async function fetchEntries() {
+            if (!db) {
+                document.getElementById('entriesList').innerHTML =
+                    '<p class="text-xs text-amber-400 text-center py-6 px-2">Add your Supabase keys in <code>index.html</code> to load entries.</p>';
+                return;
+            }
             const { data, error } = await db.from('map_entries').select('*');
-            if (error) return console.error('Error fetching entries:', error);
+            if (error) {
+                console.error('Error fetching entries:', error);
+                document.getElementById('entriesList').innerHTML =
+                    `<p class="text-xs text-rose-400 text-center py-4">Error: ${escapeHtml(error.message)}</p>`;
+                return;
+            }
+            allEntries = data || [];
+            renderEntries();
+        }
+
+        function renderEntries() {
+            renderedItems.forEach(item => map.removeLayer(item.layer));
+            renderedItems = [];
+            pointMarkers = [];
 
             const listContainer = document.getElementById('entriesList');
             listContainer.innerHTML = '';
 
-            data.forEach(entry => {
+            const filtered = allEntries.filter(e => activeFilter === 'all' || e.type === activeFilter);
+
+            // Sort largest areas first so smaller areas and pins are drawn on top and stay clickable
+            const sorted = [...filtered].sort((a, b) => getAreaScore(b.geometry) - getAreaScore(a.geometry));
+            const currentRadius = getMarkerRadius(map.getZoom());
+
+            if (sorted.length === 0) {
+                listContainer.innerHTML = '<p class="text-xs text-slate-500 text-center py-6">No entries found.</p>';
+                return;
+            }
+
+            sorted.forEach(entry => {
+                const isPoint = entry.geometry && entry.geometry.type === 'Point';
                 const color = entry.type === 'kudzu' ? '#f59e0b' : entry.type === 'livestock' ? '#10b981' : '#3b82f6';
+                const catIcon = entry.type === 'kudzu' ? 'fa-triangle-exclamation' : entry.type === 'livestock' ? 'fa-cow' : 'fa-circle-check';
 
                 const geoJsonLayer = L.geoJSON(entry.geometry, {
-                    style: () => ({ color: color, weight: 3, fillOpacity: 0.4 }),
-                    pointToLayer: (feature, latlng) => L.circleMarker(latlng, { radius: 8, fillColor: color, color: '#ffffff', weight: 2, fillOpacity: 0.9 })
+                    style: () => ({
+                        color: color,
+                        weight: 2,
+                        // Suggestive dashed outline for kudzu areas instead of rigid lines
+                        dashArray: entry.type === 'kudzu' ? '6, 6' : null,
+                        lineCap: 'round',
+                        lineJoin: 'round',
+                        fillColor: color,
+                        fillOpacity: 0.25
+                    }),
+                    pointToLayer: (feature, latlng) => {
+                        const marker = L.circleMarker(latlng, {
+                            radius: currentRadius,
+                            fillColor: color,
+                            color: '#ffffff',
+                            weight: 1.5,
+                            fillOpacity: 0.95
+                        });
+                        pointMarkers.push(marker);
+                        return marker;
+                    }
                 }).addTo(map);
 
-                geoJsonLayer.bindPopup(`
-                    <div class="p-3 bg-slate-900 text-white rounded-lg">
-                        <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-400">${entry.type}</span>
-                        <h4 class="font-bold text-sm text-white">${escapeHtml(entry.title)}</h4>
-                        <p class="text-xs text-slate-300 mt-1">${escapeHtml(entry.description || '')}</p>
-                    </div>
-                `);
+                // Hover highlight & click handler that surfaces any overlapping entries underneath
+                geoJsonLayer.on('mouseover', function () {
+                    if (!isPoint) this.setStyle({ fillOpacity: 0.45, weight: 3 });
+                });
+                geoJsonLayer.on('mouseout', function () {
+                    if (!isPoint) this.setStyle({ fillOpacity: 0.25, weight: 2 });
+                });
+                geoJsonLayer.on('click', function (e) {
+                    L.DomEvent.stopPropagation(e);
+                    // Find all entries at this exact click point (smallest areas & pins listed first)
+                    const hits = [...sorted]
+                        .reverse()
+                        .filter(item => item.id === entry.id || isEntryUnderClick(item, e.latlng));
+                    L.popup()
+                        .setLatLng(e.latlng)
+                        .setContent(buildPopupHtml(hits))
+                        .openOn(map);
+                });
 
+                renderedItems.push({ entry, layer: geoJsonLayer });
+
+                // Sidebar Card with strict width constraints + category & map shape icons
                 const card = document.createElement('div');
-                card.className = "bg-slate-800 p-3 rounded-xl border border-slate-700/60 cursor-pointer hover:border-emerald-500 transition-colors";
+                card.className = "bg-slate-800 p-3 rounded-xl border border-slate-700/60 cursor-pointer hover:border-emerald-500 transition-colors overflow-hidden";
                 card.innerHTML = `
-                    <h4 class="font-semibold text-sm text-slate-100">${escapeHtml(entry.title)}</h4>
-                    <span class="text-[10px] font-medium text-emerald-400 uppercase tracking-wider">${entry.type}</span>
-                    ${entry.description ? `<p class="text-xs text-slate-400 mt-1 line-clamp-2">${escapeHtml(entry.description)}</p>` : ''}
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style="background-color: ${color}20; color: ${color}">
+                            <i class="fa-solid ${catIcon} text-sm"></i>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center justify-between gap-1.5">
+                                <h4 class="font-semibold text-sm text-slate-100 truncate" title="${escapeHtml(entry.title)}">${escapeHtml(entry.title)}</h4>
+                                <span class="text-[11px] text-slate-400 shrink-0" title="${isPoint ? 'Pin Marker' : 'Highlighted Area'}">
+                                    <i class="fa-solid ${isPoint ? 'fa-location-dot' : 'fa-draw-polygon'}"></i>
+                                </span>
+                            </div>
+                            <span class="text-[10px] font-medium uppercase tracking-wider block truncate" style="color: ${color}">${escapeHtml(entry.type)}</span>
+                        </div>
+                    </div>
+                    ${entry.description ? `<p class="text-xs text-slate-400 mt-2 line-clamp-2 break-words">${escapeHtml(entry.description)}</p>` : ''}
                 `;
                 card.onclick = () => {
-                    map.fitBounds(geoJsonLayer.getBounds(), { maxZoom: 15 });
-                    geoJsonLayer.openPopup();
+                    const bounds = geoJsonLayer.getBounds();
+                    if (bounds.isValid()) {
+                        map.fitBounds(bounds, { maxZoom: 15, padding: [40, 40] });
+                    }
+                    L.popup()
+                        .setLatLng(bounds.getCenter())
+                        .setContent(buildPopupHtml([entry]))
+                        .openOn(map);
+                    if (window.innerWidth < 768) {
+                        document.getElementById('sidebar').classList.add('-translate-x-full');
+                    }
                 };
                 listContainer.appendChild(card);
             });
         }
 
-        // Save entry form submit
+        window.deleteEntry = async function (id) {
+            if (!db || !confirm('Delete this map entry?')) return;
+            const { error } = await db.from('map_entries').delete().eq('id', id);
+            if (error) {
+                alert('Delete failed: ' + error.message);
+            } else {
+                map.closePopup();
+                fetchEntries();
+            }
+        };
+
+        function setupFilters() {
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.onclick = () => {
+                    document.querySelectorAll('.filter-btn').forEach(b => {
+                        b.classList.remove('bg-emerald-600', 'text-white', 'font-semibold');
+                        b.classList.add('bg-slate-800', 'text-slate-300');
+                    });
+                    btn.classList.remove('bg-slate-800', 'text-slate-300');
+                    btn.classList.add('bg-emerald-600', 'text-white', 'font-semibold');
+                    activeFilter = btn.dataset.filter;
+                    renderEntries();
+                };
+            });
+
+            document.getElementById('toggleSidebarBtn').onclick = () => {
+                document.getElementById('sidebar').classList.toggle('-translate-x-full');
+            };
+        }
+
+        // Handle Details Form Submit
         document.getElementById('detailsForm').onsubmit = async (e) => {
             e.preventDefault();
-            if (!activeDrawnLayer || !currentUser) return;
+            if (!db || !activeDrawnLayer || !currentUser) return;
 
             const title = document.getElementById('entryTitle').value.trim();
             const type = document.getElementById('entryType').value;
@@ -306,9 +666,10 @@
             }]);
 
             if (error) {
-                alert('Save failed: ' + error.message);
+                alert('Failed to save entry: ' + error.message);
             } else {
                 map.removeLayer(activeDrawnLayer);
+                activeDrawnLayer = null;
                 fetchEntries();
                 document.getElementById('detailsModal').classList.add('hidden');
                 document.getElementById('detailsForm').reset();
@@ -316,13 +677,16 @@
         };
 
         document.getElementById('cancelSaveBtn').onclick = () => {
-            if (activeDrawnLayer) map.removeLayer(activeDrawnLayer);
+            if (activeDrawnLayer) {
+                map.removeLayer(activeDrawnLayer);
+                activeDrawnLayer = null;
+            }
             document.getElementById('detailsModal').classList.add('hidden');
             document.getElementById('detailsForm').reset();
         };
 
         function escapeHtml(str) {
-            return (str || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));
+            return String(str || '').replace(/[&<>"']/g, m => ({ '&': '&', '<': '<', '>': '>', '"': '"', "'": ''' }[m]));
         }
 
         window.onload = initMap;
