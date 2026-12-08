@@ -4,13 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Kudzu & Grazing Interactive Registry</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌿</text></svg>">
 
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
 
-    <!-- Leaflet CSS & Geoman Polygon Drawing -->
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
-    <link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@latest/dist/leaflet-geoman.css" />
+    <!-- Leaflet CSS (via cdnjs) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" crossorigin="" />
+
+    <!-- Leaflet Geoman CSS -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.min.css" />
 
     <!-- FontAwesome & Inter Font -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -25,12 +28,12 @@
         .leaflet-popup-content-wrapper { padding: 0; border-radius: 12px; overflow: hidden; background: #0f172a; }
         .leaflet-popup-content { margin: 0; width: 280px !important; }
         .leaflet-popup-tip { background: #0f172a; }
-        .paint-cursor { cursor: crosshair !important; }
+        .crosshair-cursor { cursor: crosshair !important; }
     </style>
 </head>
 <body class="h-full bg-slate-900 text-slate-800 flex flex-col">
 
-    <!-- System Banner for Errors/Warnings -->
+    <!-- System Banner for Configuration or Network Notices -->
     <div id="systemBanner" class="hidden text-white px-4 py-2 text-xs font-semibold flex items-center justify-between z-[9999] shrink-0">
         <span id="systemBannerText"></span>
     </div>
@@ -63,8 +66,8 @@
         <aside id="sidebar" class="absolute md:relative w-80 md:w-96 h-full bg-slate-900 border-r border-slate-800 flex flex-col z-20 transition-transform duration-300 -translate-x-full md:translate-x-0 shrink-0">
             <div class="p-4 border-b border-slate-800 space-y-2.5">
                 <div class="text-xs text-slate-400 bg-slate-800 p-2.5 rounded-lg border border-slate-700 leading-relaxed">
-                    <p><i class="fa-solid fa-paintbrush text-amber-400 mr-1"></i> <strong>Brush Tool:</strong> Click & drag to paint organic kudzu boundaries.</p>
-                    <p class="mt-1"><i class="fa-solid fa-draw-polygon text-emerald-400 mr-1"></i> <strong>Toolbar:</strong> Drop exact pins or draw polygons.</p>
+                    <p><i class="fa-solid fa-paintbrush text-amber-400 mr-1"></i> <strong>Paint Kudzu Area:</strong> Click & drag to brush organic kudzu boundaries.</p>
+                    <p class="mt-1"><i class="fa-solid fa-location-dot text-emerald-400 mr-1"></i> <strong>Drop Pin:</strong> Click map to place a livestock or site marker.</p>
                 </div>
 
                 <!-- Category Filter Pills -->
@@ -92,8 +95,13 @@
         <div class="flex-1 relative h-full min-w-0">
             <div id="map"></div>
 
-            <!-- Custom Paint Brush Control Button -->
-            <div class="absolute top-3 right-3 z-[1000] flex flex-col gap-2">
+            <!-- Map Action Controls -->
+            <div class="absolute top-3 right-3 z-[1000] flex flex-col sm:flex-row gap-2">
+                <button id="dropPinBtn" type="button" class="px-3.5 py-2.5 bg-slate-900/95 hover:bg-slate-800 text-slate-100 border border-slate-700 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 transition-all" title="Click on map to drop a single location pin">
+                    <i class="fa-solid fa-location-dot text-emerald-400"></i>
+                    <span id="dropPinBtnText">Drop Pin</span>
+                </button>
+
                 <button id="paintBrushBtn" type="button" class="px-3.5 py-2.5 bg-slate-900/95 hover:bg-slate-800 text-slate-100 border border-slate-700 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 transition-all" title="Click and drag on map to paint an organic kudzu area">
                     <i class="fa-solid fa-paintbrush text-amber-400"></i>
                     <span id="paintBtnText">Paint Kudzu Area</span>
@@ -165,19 +173,18 @@
         </div>
     </div>
 
-    <!-- JS Libraries -->
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-    <script src="https://unpkg.com/@geoman-io/leaflet-geoman-free@latest/dist/leaflet-geoman.min.js"></script>
+    <!-- Leaflet JS (via cdnjs) & Geoman -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" crossorigin=""></script>
+    <script src="https://cdn.jsdelivr.net/npm/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.min.js"></script>
 
     <script>
         // ==========================================
-        // 1. PASTE YOUR SUPABASE CREDENTIALS HERE
-        // IMPORTANT: You MUST keep the single quotes ('') around your keys!
+        // PASTE YOUR SUPABASE CREDENTIALS BELOW
+        // Keep the single quotes ('') around both values!
         // ==========================================
-        const SUPABASE_URL = 'YOUR_SUPABASE_PROJECT_URL';
-        const SUPABASE_KEY = 'YOUR_SUPABASE_PUBLISHABLE_KEY';
-        
-        // App State
+        const SUPABASE_URL = 'https://ymoawcorkmtnwcmolrue.supabase.co/rest/v1/';
+        const SUPABASE_KEY = 'sb_publishable_6VKjR5xPYPRqSCIOJy683A_pmYwWiph';
+
         let db = null;
         let map = null;
         let currentUser = null;
@@ -186,31 +193,30 @@
         let activeFilter = 'all';
         let allEntries = [];
         let renderedLayers = [];
-        
+
         let isPaintMode = false;
         let isPainting = false;
+        let isPinMode = false;
         let paintPoints = [];
         let tempPaintLine = null;
 
-        // Entry Point
         function initApp() {
-            // 1. Setup UI (Runs immediately so buttons always work)
             setupModals();
             setupFilters();
 
-            // 2. Initialize Database & Map inside fail-safes
             try {
                 initDatabase();
                 initMap();
-                setupPaintBrush();
+                setupDrawingTools();
                 if (db) {
                     checkUser();
                     fetchEntries();
                 }
             } catch (err) {
-                console.error("Map initialization failed:", err);
-                showSystemBanner(`Map Error: ${err.message}`, 'error');
-                document.getElementById('entriesList').innerHTML = `<p class="text-xs text-rose-400 text-center py-4">Failed to load map engine.</p>`;
+                console.error("Initialization error:", err);
+                showSystemBanner(`Startup Error: ${err.message}`, 'error');
+                document.getElementById('entriesList').innerHTML =
+                    `<p class="text-xs text-rose-400 text-center py-4">Error loading map: ${escapeHtml(err.message)}</p>`;
             }
         }
 
@@ -219,32 +225,34 @@
             const bannerText = document.getElementById('systemBannerText');
             banner.classList.remove('hidden', 'bg-amber-500', 'bg-rose-600');
             banner.classList.add(type === 'error' ? 'bg-rose-600' : 'bg-amber-500');
-            
             const icon = type === 'error' ? 'fa-circle-xmark' : 'fa-triangle-exclamation';
             bannerText.innerHTML = `<i class="fa-solid ${icon} mr-1.5"></i> ${message}`;
         }
 
         function initDatabase() {
-            const isConfigured = 
-                SUPABASE_URL.startsWith('https://') && 
+            const isConfigured =
+                SUPABASE_URL.startsWith('https://') &&
                 !SUPABASE_URL.includes('YOUR_SUPABASE') &&
-                SUPABASE_KEY.length > 20 && 
+                SUPABASE_KEY.length > 20 &&
                 !SUPABASE_KEY.includes('YOUR_SUPABASE');
 
             if (!isConfigured) {
-                showSystemBanner('Supabase keys not configured. Open index.html and replace YOUR_SUPABASE_PROJECT_URL.', 'warning');
-                document.getElementById('entriesList').innerHTML = `<p class="text-xs text-amber-400 text-center py-6 px-2">Map is offline. Connect Supabase keys to enable data saving.</p>`;
+                showSystemBanner('Supabase keys not configured yet. Open index.html and replace YOUR_SUPABASE_PROJECT_URL and YOUR_SUPABASE_PUBLISHABLE_KEY.', 'warning');
+                document.getElementById('entriesList').innerHTML =
+                    `<p class="text-xs text-amber-400 text-center py-6 px-2">Map is in preview mode. Add your Supabase keys in <code>index.html</code> to load and save entries.</p>`;
                 return;
             }
 
             if (!window.supabase) {
-                throw new Error("Supabase library failed to load via network.");
+                throw new Error("Supabase SDK failed to load.");
             }
             db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
         }
 
         function initMap() {
-            if (typeof L === 'undefined') throw new Error("Leaflet library failed to load.");
+            if (typeof L === 'undefined') {
+                throw new Error("Leaflet map library failed to load.");
+            }
 
             const worldBounds = L.latLngBounds(L.latLng(-85, -180), L.latLng(85, 180));
 
@@ -265,29 +273,33 @@
                 attribution: '© OpenStreetMap'
             }).addTo(map);
 
-            const largePane = map.createPane('largePolygonsPane');
-            largePane.style.zIndex = 410;
-            const smallPane = map.createPane('smallPolygonsPane');
-            smallPane.style.zIndex = 420;
-            const pointsPane = map.createPane('pointsPane');
-            pointsPane.style.zIndex = 450;
+            map.createPane('largePolygonsPane').style.zIndex = 410;
+            map.createPane('smallPolygonsPane').style.zIndex = 420;
+            map.createPane('pointsPane').style.zIndex = 450;
 
             if (map.pm) {
                 map.pm.addControls({
                     position: 'topleft',
-                    drawMarker: true, drawPolygon: true, drawRectangle: true,
-                    drawPolyline: false, drawCircle: false, drawCircleMarker: false,
-                    editMode: false, dragMode: false, cutPolygon: false, removalMode: false
+                    drawMarker: true,
+                    drawPolygon: true,
+                    drawRectangle: true,
+                    drawPolyline: false,
+                    drawCircle: false,
+                    drawCircleMarker: false,
+                    editMode: false,
+                    dragMode: false,
+                    cutPolygon: false,
+                    removalMode: false
                 });
 
                 map.on('pm:create', (e) => {
                     if (!db) {
-                        alert('Configure Supabase credentials to save map data.');
+                        alert('Configure Supabase credentials in index.html first.');
                         map.removeLayer(e.layer);
                         return;
                     }
                     if (!currentUser) {
-                        alert('Please sign in to add entries.');
+                        alert('Please sign in first to add map entries.');
                         map.removeLayer(e.layer);
                         document.getElementById('authModal').classList.remove('hidden');
                         return;
@@ -310,73 +322,125 @@
             renderedLayers.forEach(item => {
                 if (item.isPoint && item.layer.eachLayer) {
                     item.layer.eachLayer(subLayer => {
-                        if (typeof subLayer.setRadius === 'function') subLayer.setRadius(newRadius);
+                        if (typeof subLayer.setRadius === 'function') {
+                            subLayer.setRadius(newRadius);
+                        }
                     });
                 }
             });
         }
 
-        function setupPaintBrush() {
-            const btn = document.getElementById('paintBrushBtn');
-            const btnText = document.getElementById('paintBtnText');
-            if (!btn || !map) return;
+        function setupDrawingTools() {
+            const paintBtn = document.getElementById('paintBrushBtn');
+            const paintBtnText = document.getElementById('paintBtnText');
+            const pinBtn = document.getElementById('dropPinBtn');
+            const pinBtnText = document.getElementById('dropPinBtnText');
+            const mapContainer = document.getElementById('map');
 
-            btn.onclick = () => {
-                if (!db) return alert('Configure Supabase credentials first.');
+            function resetModes() {
+                isPaintMode = false;
+                isPainting = false;
+                isPinMode = false;
+                paintPoints = [];
+                if (tempPaintLine) {
+                    map.removeLayer(tempPaintLine);
+                    tempPaintLine = null;
+                }
+                map.dragging.enable();
+                mapContainer.classList.remove('crosshair-cursor');
+                paintBtn.classList.remove('bg-amber-600');
+                paintBtn.classList.add('bg-slate-900/95');
+                paintBtnText.textContent = 'Paint Kudzu Area';
+                pinBtn.classList.remove('bg-emerald-600');
+                pinBtn.classList.add('bg-slate-900/95');
+                pinBtnText.textContent = 'Drop Pin';
+            }
+
+            pinBtn.onclick = () => {
+                if (!db) return alert('Configure Supabase credentials in index.html first.');
                 if (!currentUser) return document.getElementById('authModal').classList.remove('hidden');
-                
-                isPaintMode = !isPaintMode;
-                if (isPaintMode) {
-                    map.dragging.disable();
-                    document.getElementById('map').classList.add('paint-cursor');
-                    btn.classList.replace('bg-slate-900/95', 'bg-amber-600');
-                    btnText.textContent = 'Drag on Map to Paint (Cancel)';
-                } else {
-                    disablePaintMode();
+
+                const wasActive = isPinMode;
+                resetModes();
+                if (!wasActive) {
+                    isPinMode = true;
+                    mapContainer.classList.add('crosshair-cursor');
+                    pinBtn.classList.replace('bg-slate-900/95', 'bg-emerald-600');
+                    pinBtnText.textContent = 'Click Map to Place (Cancel)';
                 }
             };
 
-            map.on('mousedown', (e) => {
+            map.on('click', (e) => {
+                if (!isPinMode) return;
+                activeDrawnLayer = L.marker(e.latlng).addTo(map);
+                document.getElementById('entryType').value = 'livestock';
+                document.getElementById('detailsModal').classList.remove('hidden');
+                resetModes();
+            });
+
+            paintBtn.onclick = () => {
+                if (!db) return alert('Configure Supabase credentials in index.html first.');
+                if (!currentUser) return document.getElementById('authModal').classList.remove('hidden');
+
+                const wasActive = isPaintMode;
+                resetModes();
+                if (!wasActive) {
+                    isPaintMode = true;
+                    map.dragging.disable();
+                    mapContainer.classList.add('crosshair-cursor');
+                    paintBtn.classList.replace('bg-slate-900/95', 'bg-amber-600');
+                    paintBtnText.textContent = 'Drag to Paint (Cancel)';
+                }
+            };
+
+            function startStroke(latlng) {
                 if (!isPaintMode) return;
                 isPainting = true;
-                paintPoints = [e.latlng];
-                tempPaintLine = L.polyline(paintPoints, { color: '#f59e0b', weight: 4, dashArray: '6, 6', opacity: 0.9 }).addTo(map);
-            });
+                paintPoints = [latlng];
+                tempPaintLine = L.polyline(paintPoints, {
+                    color: '#f59e0b',
+                    weight: 4,
+                    dashArray: '6, 6',
+                    opacity: 0.9
+                }).addTo(map);
+            }
 
-            map.on('mousemove', (e) => {
+            function moveStroke(latlng) {
                 if (!isPaintMode || !isPainting || paintPoints.length === 0) return;
                 const lastPt = paintPoints[paintPoints.length - 1];
-                if (lastPt.distanceTo(e.latlng) > 15) {
-                    paintPoints.push(e.latlng);
+                if (lastPt.distanceTo(latlng) > 15) {
+                    paintPoints.push(latlng);
                     tempPaintLine.setLatLngs(paintPoints);
                 }
-            });
+            }
 
-            function finishPaintStroke() {
+            function endStroke() {
                 if (!isPaintMode || !isPainting) return;
                 isPainting = false;
-                if (tempPaintLine) { map.removeLayer(tempPaintLine); tempPaintLine = null; }
+                if (tempPaintLine) {
+                    map.removeLayer(tempPaintLine);
+                    tempPaintLine = null;
+                }
 
                 if (paintPoints.length >= 3) {
-                    activeDrawnLayer = L.polygon(paintPoints, { color: '#f59e0b', weight: 2, dashArray: '5, 5', fillColor: '#f59e0b', fillOpacity: 0.35 }).addTo(map);
+                    activeDrawnLayer = L.polygon(paintPoints, {
+                        color: '#f59e0b',
+                        weight: 2,
+                        dashArray: '5, 5',
+                        fillColor: '#f59e0b',
+                        fillOpacity: 0.35
+                    }).addTo(map);
+
                     document.getElementById('entryType').value = 'kudzu';
                     document.getElementById('detailsModal').classList.remove('hidden');
                 }
-                disablePaintMode();
+                resetModes();
             }
 
-            map.on('mouseup', finishPaintStroke);
-            window.addEventListener('mouseup', finishPaintStroke);
-
-            function disablePaintMode() {
-                isPaintMode = false;
-                isPainting = false;
-                paintPoints = [];
-                map.dragging.enable();
-                document.getElementById('map').classList.remove('paint-cursor');
-                btn.classList.replace('bg-amber-600', 'bg-slate-900/95');
-                btnText.textContent = 'Paint Kudzu Area';
-            }
+            map.on('mousedown', (e) => startStroke(e.latlng));
+            map.on('mousemove', (e) => moveStroke(e.latlng));
+            map.on('mouseup', endStroke);
+            window.addEventListener('mouseup', endStroke);
         }
 
         function getGeometryAreaScore(geometry) {
@@ -386,7 +450,9 @@
                 const bounds = layer.getBounds();
                 if (!bounds.isValid()) return 0;
                 return Math.abs((bounds.getNorth() - bounds.getSouth()) * (bounds.getEast() - bounds.getWest()));
-            } catch { return 0; }
+            } catch {
+                return 0;
+            }
         }
 
         function getCategoryMeta(type) {
@@ -402,7 +468,8 @@
             const { data, error } = await db.from('map_entries').select('*');
             if (error) {
                 console.error('Error fetching entries:', error);
-                document.getElementById('entriesList').innerHTML = `<p class="text-xs text-rose-400 text-center py-4">Database error: ${escapeHtml(error.message)}</p>`;
+                document.getElementById('entriesList').innerHTML =
+                    `<p class="text-xs text-rose-400 text-center py-4 px-2">Database waking up or unreachable: ${escapeHtml(error.message)}. Refresh in a moment.</p>`;
                 return;
             }
             allEntries = data || [];
@@ -413,6 +480,7 @@
             if (!map) return;
             renderedLayers.forEach(item => map.removeLayer(item.layer));
             renderedLayers = [];
+
             const listContainer = document.getElementById('entriesList');
             listContainer.innerHTML = '';
 
@@ -435,13 +503,33 @@
                 let geoJsonLayer;
                 try {
                     geoJsonLayer = L.geoJSON(entry.geometry, {
-                        style: () => ({ pane: targetPane, color: meta.color, weight: 2, dashArray: entry.type === 'kudzu' ? '5, 5' : null, fillColor: meta.color, fillOpacity: isPoint ? 0.9 : 0.28 }),
-                        pointToLayer: (feature, latlng) => L.circleMarker(latlng, { pane: 'pointsPane', radius: currentRadius, fillColor: meta.color, color: '#ffffff', weight: 1.5, fillOpacity: 0.95 })
+                        style: () => ({
+                            pane: targetPane,
+                            color: meta.color,
+                            weight: 2,
+                            dashArray: entry.type === 'kudzu' ? '5, 5' : null,
+                            fillColor: meta.color,
+                            fillOpacity: isPoint ? 0.9 : 0.28
+                        }),
+                        pointToLayer: (feature, latlng) => L.circleMarker(latlng, {
+                            pane: 'pointsPane',
+                            radius: currentRadius,
+                            fillColor: meta.color,
+                            color: '#ffffff',
+                            weight: 1.5,
+                            fillOpacity: 0.95
+                        })
                     }).addTo(map);
-                } catch (err) { return; }
+                } catch {
+                    return;
+                }
 
-                geoJsonLayer.on('mouseover', function () { if (!isPoint) this.setStyle({ fillOpacity: 0.48, weight: 3 }); });
-                geoJsonLayer.on('mouseout', function () { if (!isPoint) this.setStyle({ fillOpacity: 0.28, weight: 2 }); });
+                geoJsonLayer.on('mouseover', function () {
+                    if (!isPoint) this.setStyle({ fillOpacity: 0.48, weight: 3 });
+                });
+                geoJsonLayer.on('mouseout', function () {
+                    if (!isPoint) this.setStyle({ fillOpacity: 0.28, weight: 2 });
+                });
 
                 const canDelete = currentUser && currentUser.id === entry.user_id;
 
@@ -453,7 +541,13 @@
                         </div>
                         <h4 class="font-bold text-sm text-white break-words">${escapeHtml(entry.title)}</h4>
                         <p class="text-xs text-slate-300 mt-1 break-words">${escapeHtml(entry.description || 'No notes provided.')}</p>
-                        ${canDelete ? `<div class="mt-2.5 pt-2 border-t border-slate-800 flex justify-end"><button type="button" onclick="deleteEntry('${entry.id}')" class="text-xs text-rose-400 hover:text-rose-300 font-medium flex items-center gap-1"><i class="fa-solid fa-trash-can"></i> Delete</button></div>` : ''}
+                        ${canDelete ? `
+                            <div class="mt-2.5 pt-2 border-t border-slate-800 flex justify-end">
+                                <button type="button" onclick="deleteEntry('${entry.id}')" class="text-xs text-rose-400 hover:text-rose-300 font-medium flex items-center gap-1">
+                                    <i class="fa-solid fa-trash-can"></i> Delete
+                                </button>
+                            </div>
+                        ` : ''}
                     </div>
                 `);
 
@@ -476,11 +570,16 @@
                     </div>
                     ${entry.description ? `<p class="text-xs text-slate-400 mt-2 line-clamp-2 break-words">${escapeHtml(entry.description)}</p>` : ''}
                 `;
+
                 card.onclick = () => {
                     const bounds = geoJsonLayer.getBounds();
-                    if (bounds.isValid()) map.fitBounds(bounds, { maxZoom: 15, padding: [40, 40] });
+                    if (bounds.isValid()) {
+                        map.fitBounds(bounds, { maxZoom: 15, padding: [40, 40] });
+                    }
                     geoJsonLayer.openPopup();
-                    if (window.innerWidth < 768) document.getElementById('sidebar').classList.add('-translate-x-full');
+                    if (window.innerWidth < 768) {
+                        document.getElementById('sidebar').classList.add('-translate-x-full');
+                    }
                 };
                 listContainer.appendChild(card);
             });
@@ -506,6 +605,7 @@
                     renderEntries();
                 };
             });
+
             document.getElementById('toggleSidebarBtn').onclick = () => {
                 document.getElementById('sidebar').classList.toggle('-translate-x-full');
             };
@@ -513,10 +613,14 @@
 
         function setupModals() {
             document.getElementById('authBtn').onclick = () => {
-                if (!db) return alert('Configure Supabase credentials first.');
+                if (!db) return alert('Configure Supabase credentials in index.html first.');
                 document.getElementById('authModal').classList.remove('hidden');
             };
-            document.getElementById('closeAuthModal').onclick = () => document.getElementById('authModal').classList.add('hidden');
+
+            document.getElementById('closeAuthModal').onclick = () => {
+                document.getElementById('authModal').classList.add('hidden');
+            };
+
             document.getElementById('toggleAuthMode').onclick = () => {
                 isSignUp = !isSignUp;
                 document.getElementById('authModalTitle').textContent = isSignUp ? 'Create Account' : 'Account Login';
@@ -530,6 +634,7 @@
                 if (!db) return;
                 const email = document.getElementById('authEmail').value.trim();
                 const password = document.getElementById('authPassword').value;
+
                 if (isSignUp) {
                     const role = document.getElementById('authRole').value;
                     const { data, error } = await db.auth.signUp({ email, password });
@@ -548,14 +653,23 @@
             document.getElementById('detailsForm').onsubmit = async (e) => {
                 e.preventDefault();
                 if (!db || !activeDrawnLayer || !currentUser) return;
+
                 const title = document.getElementById('entryTitle').value.trim();
                 const type = document.getElementById('entryType').value;
                 const description = document.getElementById('entryDesc').value.trim();
                 const geometry = activeDrawnLayer.toGeoJSON().geometry;
 
-                const { error } = await db.from('map_entries').insert([{ user_id: currentUser.id, title, type, description, geometry }]);
-                if (error) alert('Save failed: ' + error.message);
-                else {
+                const { error } = await db.from('map_entries').insert([{
+                    user_id: currentUser.id,
+                    title,
+                    type,
+                    description,
+                    geometry
+                }]);
+
+                if (error) {
+                    alert('Save failed: ' + error.message);
+                } else {
                     map.removeLayer(activeDrawnLayer);
                     activeDrawnLayer = null;
                     fetchEntries();
@@ -575,6 +689,7 @@
         async function checkUser() {
             const { data: { session } } = await db.auth.getSession();
             updateAuthUI(session ? session.user : null);
+
             db.auth.onAuthStateChange((_event, session) => {
                 updateAuthUI(session ? session.user : null);
                 renderEntries();
@@ -585,6 +700,7 @@
             currentUser = user;
             const authBtn = document.getElementById('authBtn');
             const userInfo = document.getElementById('userInfo');
+
             if (user) {
                 userInfo.textContent = user.email;
                 userInfo.classList.remove('hidden');
@@ -598,10 +714,15 @@
         }
 
         function escapeHtml(str) {
-            return String(str || '').replace(/[&<>"']/g, m => ({ '&': '&', '<': '<', '>': '>', '"': '"', "'": ''' }[m]));
+            return String(str || '').replace(/[&<>"']/g, m => ({
+                '&': '&',
+                '<': '<',
+                '>': '>',
+                '"': '"',
+                "'": '''
+            }[m]));
         }
 
-        // Fire initialization safely
         if (document.readyState === 'loading') {
             document.addEventListener('DOMContentLoaded', initApp);
         } else {
