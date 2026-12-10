@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Kudzu & Grazing Interactive Registry</title>
 
-    
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
 
@@ -61,7 +60,11 @@
         </div>
 
         <div class="flex items-center space-x-2">
-            <div id="userInfo" class="hidden text-xs text-slate-300 mr-2 sm:block"></div>
+            <!-- Badge to show logged in state and role -->
+            <div id="userInfo" class="hidden items-center gap-2 mr-2">
+                <span id="userRoleBadge" class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider hidden"></span>
+                <span id="userEmailDisplay" class="text-xs text-slate-300 hidden sm:block"></span>
+            </div>
             <button id="authBtn" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg transition-colors">
                 Sign In
             </button>
@@ -96,41 +99,57 @@
 
     <!-- Authentication Modal -->
     <div id="authModal" class="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-[2000] hidden flex items-center justify-center p-4">
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-sm w-full p-6 text-slate-200 relative">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-sm w-full p-6 text-slate-200 relative shadow-2xl">
             <button id="closeAuthModal" class="absolute top-4 right-4 text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
             <h3 class="font-bold text-lg text-white mb-1" id="authModalTitle">Account Login</h3>
-            <p class="text-xs text-slate-400 mb-4">Sign in to report kudzu sites or offer livestock services</p>
+            <p class="text-xs text-slate-400 mb-4" id="authModalDesc">Sign in to report kudzu sites or offer livestock services</p>
 
             <form id="authForm" class="space-y-3">
-                <div>
-                    <label class="block text-xs uppercase font-semibold text-slate-400 mb-1">Email</label>
-                    <input type="email" id="authEmail" required class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
+                <div id="usernameContainer" class="hidden">
+                    <label class="block text-xs uppercase font-semibold text-slate-400 mb-1">Username</label>
+                    <input type="text" id="authUsername" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500" placeholder="Choose a unique username">
                 </div>
                 <div>
-                    <label class="block text-xs uppercase font-semibold text-slate-400 mb-1">Password</label>
-                    <input type="password" id="authPassword" required class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
+                    <label class="block text-xs uppercase font-semibold text-slate-400 mb-1">Email</label>
+                    <input type="email" id="authEmail" required class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500" placeholder="your@email.com">
+                </div>
+                <div>
+                    <div class="flex justify-between items-center mb-1">
+                        <label class="block text-xs uppercase font-semibold text-slate-400">Password</label>
+                        <button type="button" id="forgotPasswordBtn" class="text-[10px] text-emerald-400 hover:text-emerald-300 hover:underline">Forgot password?</button>
+                    </div>
+                    <div class="relative">
+                        <input type="password" id="authPassword" required class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 pr-10 text-sm text-white focus:outline-none focus:border-emerald-500">
+                        <button type="button" id="togglePasswordBtn" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition-colors">
+                            <i class="fa-solid fa-eye" id="passwordEyeIcon"></i>
+                        </button>
+                    </div>
                 </div>
                 <div id="roleSelectContainer" class="hidden">
                     <label class="block text-xs uppercase font-semibold text-slate-400 mb-1">Role</label>
-                    <select id="authRole" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white">
+                    <select id="authRole" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
                         <option value="landowner">Landowner (Reporting Kudzu)</option>
                         <option value="livestock_owner">Livestock Owner (Providing Animals)</option>
+                        <option value="admin">Admin (Manage Registry)</option>
                     </select>
                 </div>
-                <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-sm font-semibold transition-colors mt-2" id="authSubmitBtn">
+                
+                <div id="authError" class="hidden bg-red-500/10 border border-red-500/30 text-red-400 text-xs p-2 rounded-lg mt-1"></div>
+
+                <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-sm font-semibold transition-colors mt-3" id="authSubmitBtn">
                     Sign In
                 </button>
             </form>
 
             <div class="mt-4 text-center">
-                <button id="toggleAuthMode" class="text-xs text-emerald-400 hover:underline">Need an account? Sign Up</button>
+                <button id="toggleAuthMode" class="text-xs text-emerald-400 hover:text-emerald-300 hover:underline">Need an account? Sign Up</button>
             </div>
         </div>
     </div>
 
     <!-- Entry Details Modal -->
     <div id="detailsModal" class="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-[2000] hidden flex items-center justify-center p-4">
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 text-slate-200">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 text-slate-200 shadow-2xl">
             <h3 class="font-bold text-lg text-white mb-2">Save Location Details</h3>
             <form id="detailsForm" class="space-y-3">
                 <div>
@@ -139,7 +158,7 @@
                 </div>
                 <div>
                     <label class="block text-xs uppercase font-semibold text-slate-400 mb-1">Category</label>
-                    <select id="entryType" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white">
+                    <select id="entryType" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
                         <option value="kudzu">Kudzu Infestation</option>
                         <option value="livestock">Livestock Provider</option>
                         <option value="cleared">Cleared Site</option>
@@ -167,10 +186,15 @@
         const SUPABASE_KEY = 'sb_publishable_6VKjR5xPYPRqSCIOJy683A_pmYwWiph';
         const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-        let map, currentUser = null, activeDrawnLayer = null;
+        let map, currentUser = null, currentUserProfile = null;
+        let activeDrawnLayer = null;
         let isSignUp = false;
         let circleMarkers = [];
         let entriesLayerGroup = null;
+
+        // Security state tracking
+        let failedLoginAttempts = 0;
+        let accountLockUntil = 0;
 
         // Freehand Paint Kudzu brush state
         let isPaintBrushActive = false;
@@ -178,6 +202,7 @@
         let paintPoints = [];
         let activeStrokeLine = null;
 
+        /* MAP HELPERS */
         function getMarkerRadius(zoom) {
             return Math.max(3, Math.min(10, Math.round(zoom * 0.75 - 0.5)));
         }
@@ -231,18 +256,15 @@
             return 0;
         }
 
+        /* PAINT BRUSH SYSTEM */
         function setPaintButtonActive(active) {
             const iconEl = document.querySelector('.leaflet-pm-icon-paint');
             const btnContainer = iconEl ? iconEl.closest('.button-container') : null;
-            if (btnContainer) {
-                btnContainer.classList.toggle('active', active);
-            }
+            if (btnContainer) btnContainer.classList.toggle('active', active);
         }
 
         function enablePaintBrush() {
-            if (map.pm && map.pm.globalDrawModeEnabled()) {
-                map.pm.disableDraw();
-            }
+            if (map.pm && map.pm.globalDrawModeEnabled()) map.pm.disableDraw();
             isPaintBrushActive = true;
             setPaintButtonActive(true);
             map.getContainer().style.cursor = 'crosshair';
@@ -267,11 +289,8 @@
         }
 
         function togglePaintBrush() {
-            if (isPaintBrushActive) {
-                disablePaintBrush();
-            } else {
-                enablePaintBrush();
-            }
+            if (isPaintBrushActive) disablePaintBrush();
+            else enablePaintBrush();
         }
 
         function startPaintStroke(latlng) {
@@ -280,14 +299,9 @@
             map.dragging.disable();
             paintPoints = [latlng];
 
-            if (activeStrokeLine) {
-                map.removeLayer(activeStrokeLine);
-            }
+            if (activeStrokeLine) map.removeLayer(activeStrokeLine);
             activeStrokeLine = L.polyline(paintPoints, {
-                color: '#f59e0b',
-                weight: 3,
-                dashArray: '8, 6',
-                opacity: 0.95
+                color: '#f59e0b', weight: 3, dashArray: '8, 6', opacity: 0.95
             }).addTo(map);
         }
 
@@ -297,7 +311,6 @@
             const lastPt = map.latLngToContainerPoint(lastLatLng);
             const nextPt = map.latLngToContainerPoint(latlng);
 
-            // Sample smoothly every 4px so organic curves stay clean without redundant vertices
             if (lastPt.distanceTo(nextPt) >= 4) {
                 paintPoints.push(latlng);
                 activeStrokeLine.addLatLng(latlng);
@@ -321,11 +334,7 @@
             if (recordedPoints.length < 3) return;
 
             const paintedPolygon = L.polygon(recordedPoints, {
-                color: '#f59e0b',
-                weight: 3,
-                dashArray: '8, 6',
-                fillColor: '#f59e0b',
-                fillOpacity: 0.4
+                color: '#f59e0b', weight: 3, dashArray: '8, 6', fillColor: '#f59e0b', fillOpacity: 0.4
             }).addTo(map);
 
             if (!currentUser) {
@@ -340,113 +349,64 @@
             document.getElementById('detailsModal').classList.remove('hidden');
         }
 
+        /* INITIALIZATION */
         function initMap() {
-            // Define world boundaries to prevent panning into the void
             const southWest = L.latLng(-89.98155760646617, -180);
             const northEast = L.latLng(89.99346179538875, 180);
             const bounds = L.latLngBounds(southWest, northEast);
 
-            // Initialize map with pan limits and zoom limits
             map = L.map('map', {
                 minZoom: 2,
                 maxZoom: 19,
                 maxBounds: bounds,
-                maxBoundsViscosity: 1.0 // Prevents the map from bouncing outside the bounds
+                maxBoundsViscosity: 1.0
             }).setView([33.7490, -84.3880], 11);
 
-            // Add tile layer with noWrap to prevent horizontal map repetition
             L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                maxZoom: 19,
-                minZoom: 2,
-                noWrap: true,
-                attribution: '&copy; OpenStreetMap'
+                maxZoom: 19, minZoom: 2, noWrap: true, attribution: '© OpenStreetMap'
             }).addTo(map);
 
             entriesLayerGroup = L.layerGroup().addTo(map);
-
-            // Dynamically scale circleMarker pins when zoom changes
             map.on('zoomend', updateMarkerRadii);
 
-            // Configure Geoman Drawing Toolbar
             map.pm.addControls({
                 position: 'topleft',
-                drawMarker: true,
-                drawPolygon: true,
-                drawPolyline: false,
-                drawCircle: false,
-                drawCircleMarker: false,
-                drawRectangle: true,
-                editMode: false,
-                dragMode: false,
-                cutPolygon: false,
-                removalMode: false
+                drawMarker: true, drawPolygon: true, drawPolyline: false,
+                drawCircle: false, drawCircleMarker: false, drawRectangle: true,
+                editMode: false, dragMode: false, cutPolygon: false, removalMode: false
             });
 
-            // Add custom Freehand Paint Kudzu brush control
+            // Paint Brush tool integration
             map.pm.Toolbar.createCustomControl({
-                name: 'PaintKudzu',
-                block: 'draw',
-                title: 'Freehand Paint Kudzu Brush',
-                className: 'leaflet-pm-icon-paint',
-                toggle: false,
-                onClick: () => {
-                    togglePaintBrush();
-                }
+                name: 'PaintKudzu', block: 'draw', title: 'Freehand Paint Kudzu Brush',
+                className: 'leaflet-pm-icon-paint', toggle: false,
+                onClick: togglePaintBrush
             });
 
-            // Deactivate freehand brush if a standard Geoman draw tool is enabled
-            map.on('pm:globaldrawmodetoggled', (e) => {
-                if (e.enabled && isPaintBrushActive) {
-                    disablePaintBrush();
-                }
-            });
+            map.on('pm:globaldrawmodetoggled', (e) => { if (e.enabled && isPaintBrushActive) disablePaintBrush(); });
 
-            // Mouse events for freehand painting
             map.on('mousedown', (e) => {
                 if (!isPaintBrushActive) return;
                 if (e.originalEvent && e.originalEvent.button !== 0) return;
                 startPaintStroke(e.latlng);
             });
+            map.on('mousemove', (e) => { if (isPaintBrushActive && isDrawingStroke) movePaintStroke(e.latlng); });
+            window.addEventListener('mouseup', () => { if (isDrawingStroke) finishPaintStroke(); });
 
-            map.on('mousemove', (e) => {
-                if (!isPaintBrushActive || !isDrawingStroke) return;
-                movePaintStroke(e.latlng);
-            });
-
-            window.addEventListener('mouseup', () => {
-                if (isDrawingStroke) {
-                    finishPaintStroke();
-                }
-            });
-
-            // Touch events for mobile/tablet freehand painting
             const mapContainer = map.getContainer();
             mapContainer.addEventListener('touchstart', (e) => {
                 if (!isPaintBrushActive || e.touches.length !== 1) return;
                 e.preventDefault();
                 startPaintStroke(map.mouseEventToLatLng(e.touches[0]));
             }, { passive: false });
-
             mapContainer.addEventListener('touchmove', (e) => {
                 if (!isPaintBrushActive || !isDrawingStroke || e.touches.length !== 1) return;
                 e.preventDefault();
                 movePaintStroke(map.mouseEventToLatLng(e.touches[0]));
             }, { passive: false });
+            window.addEventListener('touchend', () => { if (isDrawingStroke) finishPaintStroke(); });
+            window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isPaintBrushActive) disablePaintBrush(); });
 
-            window.addEventListener('touchend', () => {
-                if (isDrawingStroke) {
-                    finishPaintStroke();
-                }
-            });
-
-            // Cancel brush mode on Escape key
-            window.addEventListener('keydown', (e) => {
-                if (e.key === 'Escape' && isPaintBrushActive) {
-                    disablePaintBrush();
-                }
-            });
-
-            // Handle standard Geoman shape drawing
             map.on('pm:create', (e) => {
                 if (!currentUser) {
                     alert('Please log in to save entries to the shared map.');
@@ -462,34 +422,66 @@
             fetchEntries();
         }
 
-        // Check authentication state
+        /* AUTHENTICATION & UI */
         async function checkUser() {
             const { data: { session } } = await db.auth.getSession();
-            updateAuthUI(session ? session.user : null);
+            await updateAuthUI(session ? session.user : null);
 
-            db.auth.onAuthStateChange((_event, session) => {
-                updateAuthUI(session ? session.user : null);
+            db.auth.onAuthStateChange(async (_event, session) => {
+                await updateAuthUI(session ? session.user : null);
             });
         }
 
-        function updateAuthUI(user) {
+        async function updateAuthUI(user) {
             currentUser = user;
             const authBtn = document.getElementById('authBtn');
             const userInfo = document.getElementById('userInfo');
+            const emailDisp = document.getElementById('userEmailDisplay');
+            const roleBadge = document.getElementById('userRoleBadge');
 
             if (user) {
-                userInfo.textContent = user.email;
-                userInfo.classList.remove('hidden');
+                // Fetch profile to get role and username
+                const { data: profile } = await db.from('profiles').select('*').eq('id', user.id).single();
+                currentUserProfile = profile;
+
+                emailDisp.textContent = profile?.username ? `@${profile.username}` : user.email;
+                
+                if (profile?.role === 'admin') {
+                    roleBadge.textContent = 'Admin';
+                    roleBadge.className = "px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-purple-500/20 text-purple-400 border border-purple-500/30 block";
+                } else if (profile?.role) {
+                    roleBadge.textContent = profile.role.replace('_', ' ');
+                    roleBadge.className = "px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-slate-700 text-slate-300 block";
+                }
+
+                userInfo.style.display = 'flex';
                 authBtn.textContent = 'Log Out';
                 authBtn.onclick = () => db.auth.signOut();
             } else {
-                userInfo.classList.add('hidden');
+                currentUserProfile = null;
+                userInfo.style.display = 'none';
+                roleBadge.style.display = 'none';
                 authBtn.textContent = 'Sign In';
                 authBtn.onclick = openAuthModal;
             }
+            
+            // Re-render entries so edit/delete buttons appear if applicable
+            if (entriesLayerGroup) fetchEntries();
+        }
+
+        function showAuthError(msg) {
+            const errDiv = document.getElementById('authError');
+            errDiv.textContent = msg;
+            errDiv.classList.remove('hidden');
+        }
+
+        function hideAuthError() {
+            document.getElementById('authError').classList.add('hidden');
         }
 
         function openAuthModal() {
+            hideAuthError();
+            document.getElementById('authPassword').value = '';
             document.getElementById('authModal').classList.remove('hidden');
         }
 
@@ -497,35 +489,132 @@
             document.getElementById('authModal').classList.add('hidden');
         };
 
+        // Toggle Auth Mode (Sign In vs Sign Up)
         document.getElementById('toggleAuthMode').onclick = () => {
             isSignUp = !isSignUp;
+            hideAuthError();
             document.getElementById('authModalTitle').textContent = isSignUp ? 'Create Account' : 'Account Login';
+            document.getElementById('authModalDesc').textContent = isSignUp ? 'Join the registry with a unique username' : 'Sign in to report kudzu sites or offer livestock services';
             document.getElementById('authSubmitBtn').textContent = isSignUp ? 'Sign Up' : 'Sign In';
+            
+            document.getElementById('usernameContainer').classList.toggle('hidden', !isSignUp);
             document.getElementById('roleSelectContainer').classList.toggle('hidden', !isSignUp);
+            
+            // Hide Forgot Password on Sign Up
+            document.getElementById('forgotPasswordBtn').classList.toggle('hidden', isSignUp);
+            
             document.getElementById('toggleAuthMode').textContent = isSignUp ? 'Existing user? Sign In' : 'Need an account? Sign Up';
         };
 
-        document.getElementById('authForm').onsubmit = async (e) => {
-            e.preventDefault();
-            const email = document.getElementById('authEmail').value;
-            const password = document.getElementById('authPassword').value;
-
-            if (isSignUp) {
-                const role = document.getElementById('authRole').value;
-                const { data, error } = await db.auth.signUp({ email, password });
-                if (error) return alert(error.message);
-                if (data.user) {
-                    await db.from('profiles').insert([{ id: data.user.id, email, role }]);
-                    alert('Account created successfully!');
-                }
+        // Toggle Password Visibility
+        document.getElementById('togglePasswordBtn').onclick = () => {
+            const passInput = document.getElementById('authPassword');
+            const eyeIcon = document.getElementById('passwordEyeIcon');
+            if (passInput.type === 'password') {
+                passInput.type = 'text';
+                eyeIcon.classList.replace('fa-eye', 'fa-eye-slash');
             } else {
-                const { error } = await db.auth.signInWithPassword({ email, password });
-                if (error) return alert(error.message);
+                passInput.type = 'password';
+                eyeIcon.classList.replace('fa-eye-slash', 'fa-eye');
             }
-            document.getElementById('authModal').classList.add('hidden');
         };
 
-        // Fetch entries from Supabase
+        // Forgot Password Flow
+        document.getElementById('forgotPasswordBtn').onclick = async () => {
+            const email = document.getElementById('authEmail').value;
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            
+            if (!email || !emailRegex.test(email)) {
+                showAuthError("Please enter a valid email address to reset your password.");
+                return;
+            }
+            
+            const { error } = await db.auth.resetPasswordForEmail(email);
+            if (error) {
+                showAuthError(error.message);
+            } else {
+                showAuthError("Password reset link sent! Check your email.");
+                document.getElementById('authError').classList.replace('bg-red-500/10', 'bg-emerald-500/10');
+                document.getElementById('authError').classList.replace('text-red-400', 'text-emerald-400');
+                document.getElementById('authError').classList.replace('border-red-500/30', 'border-emerald-500/30');
+            }
+        };
+
+        // Form Submit (Sign In / Sign Up)
+        document.getElementById('authForm').onsubmit = async (e) => {
+            e.preventDefault();
+            hideAuthError();
+            
+            const email = document.getElementById('authEmail').value.trim();
+            const password = document.getElementById('authPassword').value;
+            
+            // Client-side email validation
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            if (!emailRegex.test(email)) {
+                return showAuthError("Please enter a valid email address.");
+            }
+
+            if (isSignUp) {
+                const username = document.getElementById('authUsername').value.trim();
+                const role = document.getElementById('authRole').value;
+                
+                if (!username) return showAuthError("Username is required.");
+                if (password.length < 6) return showAuthError("Password must be at least 6 characters.");
+
+                // Check if username is taken
+                const { data: existingUser } = await db.from('profiles').select('id').eq('username', username).maybeSingle();
+                if (existingUser) return showAuthError("That username is already taken. Please choose another.");
+
+                const { data, error } = await db.auth.signUp({ email, password });
+                if (error) {
+                    // Clean up specific native error for duplicate emails
+                    if (error.message.includes("already registered")) {
+                        return showAuthError("An account with this email already exists.");
+                    }
+                    return showAuthError(error.message);
+                }
+                
+                if (data.user) {
+                    await db.from('profiles').insert([{ id: data.user.id, email, username, role }]);
+                    document.getElementById('authModal').classList.add('hidden');
+                }
+            } else {
+                // Check local lock state
+                if (Date.now() < accountLockUntil) {
+                    const mins = Math.ceil((accountLockUntil - Date.now()) / 60000);
+                    return showAuthError(`Account locked due to too many failed attempts. Try again in ${mins} minutes.`);
+                }
+
+                const { error } = await db.auth.signInWithPassword({ email, password });
+                if (error) {
+                    failedLoginAttempts++;
+                    if (failedLoginAttempts >= 5) {
+                        accountLockUntil = Date.now() + (15 * 60 * 1000); // Lock for 15 mins
+                        return showAuthError("5 failed attempts. Account locked for 15 minutes for security.");
+                    } else {
+                        // Vague generic error so we don't reveal if email vs pass is correct
+                        return showAuthError("Invalid login credentials.");
+                    }
+                }
+                
+                // Success: reset attempts
+                failedLoginAttempts = 0;
+                document.getElementById('authModal').classList.add('hidden');
+            }
+        };
+
+        /* DATA MANAGEMENT */
+        // Global delete function for UI binds
+        window.deleteMapEntry = async (id) => {
+            if (!confirm("Are you sure you want to permanently delete this entry?")) return;
+            const { error } = await db.from('map_entries').delete().eq('id', id);
+            if (error) {
+                alert("Error deleting entry: " + error.message);
+            } else {
+                fetchEntries();
+            }
+        };
+
         async function fetchEntries() {
             const { data, error } = await db.from('map_entries').select('*');
             if (error) return console.error('Error fetching entries:', error);
@@ -536,12 +625,13 @@
             circleMarkers = [];
 
             // Sort largest-to-smallest so smaller polygons and pins render on top and remain clickable
-            const sortedEntries = [...data].sort((a, b) => {
-                return getGeometryArea(b.geometry) - getGeometryArea(a.geometry);
-            });
+            const sortedEntries = [...data].sort((a, b) => getGeometryArea(b.geometry) - getGeometryArea(a.geometry));
 
             const initialRadius = getMarkerRadius(map.getZoom());
             const initialWeight = initialRadius <= 4 ? 1 : 2;
+
+            // Admin checks
+            const isAdmin = currentUserProfile?.role === 'admin';
 
             sortedEntries.forEach(entry => {
                 let color = '#3b82f6';
@@ -550,15 +640,9 @@
                 let catBadgeClass = 'bg-blue-500/15 text-blue-400 border-blue-500/30';
 
                 if (entry.type === 'kudzu') {
-                    color = '#f59e0b';
-                    catIcon = 'fa-leaf';
-                    catTextClass = 'text-amber-400';
-                    catBadgeClass = 'bg-amber-500/15 text-amber-400 border-amber-500/30';
+                    color = '#f59e0b'; catIcon = 'fa-leaf'; catTextClass = 'text-amber-400'; catBadgeClass = 'bg-amber-500/15 text-amber-400 border-amber-500/30';
                 } else if (entry.type === 'livestock') {
-                    color = '#10b981';
-                    catIcon = 'fa-cow';
-                    catTextClass = 'text-emerald-400';
-                    catBadgeClass = 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30';
+                    color = '#10b981'; catIcon = 'fa-cow'; catTextClass = 'text-emerald-400'; catBadgeClass = 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30';
                 }
 
                 const geomType = entry.geometry?.type || '';
@@ -567,20 +651,16 @@
                 const geoIcon = isPoint ? 'fa-location-dot' : 'fa-draw-polygon';
                 const geoLabel = isPoint ? 'Pin' : 'Polygon';
 
+                const canEdit = isAdmin || (currentUser && currentUser.id === entry.user_id);
+
                 const geoJsonLayer = L.geoJSON(entry.geometry, {
                     style: () => ({
-                        color: color,
-                        weight: 3,
-                        fillOpacity: 0.4,
+                        color: color, weight: 3, fillOpacity: 0.4,
                         dashArray: (entry.type === 'kudzu' && isPolygon) ? '8, 6' : null
                     }),
                     pointToLayer: (feature, latlng) => {
                         const marker = L.circleMarker(latlng, {
-                            radius: initialRadius,
-                            fillColor: color,
-                            color: '#ffffff',
-                            weight: initialWeight,
-                            fillOpacity: 0.9
+                            radius: initialRadius, fillColor: color, color: '#ffffff', weight: initialWeight, fillOpacity: 0.9
                         });
                         circleMarkers.push(marker);
                         return marker;
@@ -589,35 +669,52 @@
 
                 geoJsonLayer.bringToFront();
 
-                geoJsonLayer.bindPopup(`
+                // Build Popup HTML (includes delete button for owners/admins)
+                let popupHtml = `
                     <div class="p-3 bg-slate-900 text-white rounded-lg">
-                        <span class="text-[10px] font-bold uppercase tracking-wider ${catTextClass}">${escapeHtml(entry.type)}</span>
-                        <h4 class="font-bold text-sm text-white">${escapeHtml(entry.title)}</h4>
+                        <div class="flex justify-between items-start mb-1">
+                            <span class="text-[10px] font-bold uppercase tracking-wider ${catTextClass}">${escapeHtml(entry.type)}</span>
+                            ${canEdit ? `<button onclick="deleteMapEntry('${entry.id}')" class="text-slate-500 hover:text-red-400 transition-colors" title="Delete Entry"><i class="fa-solid fa-trash-can text-[10px]"></i></button>` : ''}
+                        </div>
+                        <h4 class="font-bold text-sm text-white pr-4">${escapeHtml(entry.title)}</h4>
                         <p class="text-xs text-slate-300 mt-1">${escapeHtml(entry.description || '')}</p>
                     </div>
-                `);
+                `;
+                geoJsonLayer.bindPopup(popupHtml);
 
+                // Build Sidebar Card
                 const card = document.createElement('div');
-                card.className = "bg-slate-800 p-3 rounded-xl border border-slate-700/60 cursor-pointer hover:border-emerald-500 transition-colors flex items-start gap-3 min-w-0";
+                card.className = "bg-slate-800 p-3 rounded-xl border border-slate-700/60 hover:border-emerald-500 transition-colors flex items-start gap-3 min-w-0 group relative";
                 card.innerHTML = `
-                    <div class="w-8 h-8 rounded-lg border ${catBadgeClass} flex items-center justify-center shrink-0 mt-0.5">
+                    <div class="w-8 h-8 rounded-lg border ${catBadgeClass} flex items-center justify-center shrink-0 mt-0.5 cursor-pointer" onclick="openMapPopup(this)">
                         <i class="fa-solid ${catIcon} text-sm"></i>
                     </div>
-                    <div class="min-w-0 flex-1">
+                    <div class="min-w-0 flex-1 cursor-pointer" onclick="openMapPopup(this)">
                         <div class="flex items-center justify-between gap-2 mb-0.5">
                             <span class="text-[10px] font-bold ${catTextClass} uppercase tracking-wider truncate">${escapeHtml(entry.type)}</span>
                             <span class="inline-flex items-center gap-1 text-[10px] text-slate-400 shrink-0" title="${geoLabel}">
                                 <i class="fa-solid ${geoIcon}"></i>
                             </span>
                         </div>
-                        <h4 class="font-semibold text-sm text-slate-100 truncate" title="${escapeHtml(entry.title)}">${escapeHtml(entry.title)}</h4>
+                        <h4 class="font-semibold text-sm text-slate-100 truncate pr-6" title="${escapeHtml(entry.title)}">${escapeHtml(entry.title)}</h4>
                         ${entry.description ? `<p class="text-xs text-slate-400 mt-1 line-clamp-2 break-words">${escapeHtml(entry.description)}</p>` : ''}
                     </div>
+                    ${canEdit ? `
+                        <button onclick="deleteMapEntry('${entry.id}')" class="absolute right-3 top-3 text-slate-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-all z-10" title="Delete Entry">
+                            <i class="fa-solid fa-trash-can text-[11px]"></i>
+                        </button>
+                    ` : ''}
                 `;
-                card.onclick = () => {
+                
+                // Make the card parts trigger the map, except for the delete button
+                card.openMapPopup = () => {
                     map.fitBounds(geoJsonLayer.getBounds(), { maxZoom: 15 });
                     geoJsonLayer.openPopup();
                 };
+                
+                // Expose function for inline HTML triggers inside the card
+                window.openMapPopup = (el) => el.closest('.group').openMapPopup();
+
                 listContainer.appendChild(card);
             });
         }
@@ -633,11 +730,7 @@
             const geometry = activeDrawnLayer.toGeoJSON().geometry;
 
             const { error } = await db.from('map_entries').insert([{
-                user_id: currentUser.id,
-                title,
-                type,
-                description,
-                geometry
+                user_id: currentUser.id, title, type, description, geometry
             }]);
 
             if (error) {
@@ -657,7 +750,7 @@
         };
 
         function escapeHtml(str) {
-            return (str || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));
+            return (str || '').replace(/[&<>"']/g, m => ({'&':'&','<':'<','>':'>','"':'"',"'":'''}[m]));
         }
 
         window.onload = initMap;
