@@ -24,6 +24,25 @@
         #map { width: 100%; height: 100%; z-index: 1; }
         .leaflet-popup-content-wrapper { padding: 0; border-radius: 12px; overflow: hidden; }
         .leaflet-popup-content { margin: 0; width: 280px !important; }
+        
+        /* Custom Geoman Paintbrush Icon styling */
+        .leaflet-pm-icon-paint {
+            display: flex !important;
+            align-items: center;
+            justify-content: center;
+            background-image: none !important;
+        }
+        .leaflet-pm-icon-paint::before {
+            content: "\f1fc"; /* fa-paintbrush */
+            font-family: "Font Awesome 6 Free";
+            font-weight: 900;
+            color: #475569;
+            font-size: 14px;
+        }
+        .button-container.active .leaflet-pm-icon-paint::before,
+        .active .leaflet-pm-icon-paint::before {
+            color: #ffffff; /* Turns white when active to contrast Geoman's blue background */
+        }
     </style>
 </head>
 <body class="h-full bg-slate-900 text-slate-800 flex flex-col">
@@ -180,7 +199,7 @@
                 maxZoom: 19,
                 minZoom: 2,
                 noWrap: true,
-                attribution: '&copy; OpenStreetMap'
+                attribution: '© OpenStreetMap'
             }).addTo(map);
 
             // Dynamically scale circleMarker pins when zoom changes
@@ -201,7 +220,46 @@
                 removalMode: false
             });
 
-            // Handle shape drawing
+            // Add the custom "Paint Kudzu" Brush tool safely
+            try {
+                map.pm.Toolbar.copyDrawControl('Polygon', {
+                    name: 'PaintKudzu',
+                    block: 'draw',
+                    title: 'Paint Organic Kudzu Boundary',
+                    className: 'leaflet-pm-icon-paint'
+                });
+
+                // Safely apply styles using Geoman's native option setter
+                map.on('pm:drawstart', (e) => {
+                    if (e.shape === 'PaintKudzu') {
+                        map.pm.setGlobalOptions({
+                            pathOptions: { color: '#f59e0b', weight: 3, dashArray: '8, 8', fillColor: '#f59e0b', fillOpacity: 0.4 },
+                            templineStyle: { color: '#f59e0b', dashArray: '8, 8' },
+                            hintlineStyle: { color: '#f59e0b', dashArray: '8, 8' }
+                        });
+                    } else {
+                        // Ensure normal drawing tools don't inherit the kudzu styling
+                        map.pm.setGlobalOptions({
+                            pathOptions: { color: '#3388ff', weight: 3, dashArray: null, fillColor: '#3388ff', fillOpacity: 0.2 },
+                            templineStyle: { color: '#3388ff', dashArray: null },
+                            hintlineStyle: { color: '#3388ff', dashArray: '5,5' }
+                        });
+                    }
+                });
+
+                // Reset back to defaults when drawing finishes or cancels
+                map.on('pm:drawend', () => {
+                    map.pm.setGlobalOptions({
+                        pathOptions: { color: '#3388ff', weight: 3, dashArray: null, fillColor: '#3388ff', fillOpacity: 0.2 },
+                        templineStyle: { color: '#3388ff', dashArray: null },
+                        hintlineStyle: { color: '#3388ff', dashArray: '5,5' }
+                    });
+                });
+            } catch (err) {
+                console.error("Failed to inject custom Paint tool:", err);
+            }
+
+            // Handle shape drawing completion
             map.on('pm:create', (e) => {
                 if (!currentUser) {
                     alert('Please log in to save entries to the shared map.');
@@ -209,7 +267,14 @@
                     openAuthModal();
                     return;
                 }
+                
                 activeDrawnLayer = e.layer;
+                
+                // If they used the Paint Kudzu brush, auto-select the Kudzu category
+                if (e.shape === 'PaintKudzu') {
+                    document.getElementById('entryType').value = 'kudzu';
+                }
+
                 document.getElementById('detailsModal').classList.remove('hidden');
             });
 
@@ -330,10 +395,17 @@
                 }
 
                 const isPoint = entry.geometry.type === 'Point';
+                const isPolygon = entry.geometry.type === 'Polygon' || entry.geometry.type === 'MultiPolygon';
                 const geoIcon = isPoint ? 'fa-location-dot' : 'fa-draw-polygon';
 
                 const geoJsonLayer = L.geoJSON(entry.geometry, {
-                    style: () => ({ color: color, weight: 3, fillOpacity: 0.4 }),
+                    style: () => ({ 
+                        color: color, 
+                        weight: 3, 
+                        fillOpacity: 0.4,
+                        // Ensure kudzu polygons keep their dashed outline when loaded from the database
+                        dashArray: (entry.type === 'kudzu' && isPolygon) ? '8, 8' : null
+                    }),
                     pointToLayer: (feature, latlng) => {
                         const marker = L.circleMarker(latlng, {
                             radius: initialRadius,
@@ -415,7 +487,7 @@
         };
 
         function escapeHtml(str) {
-            return (str || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));
+            return (str || '').replace(/[&<>"']/g, m => ({'&':'&','<':'<','>':'>','"':'"',"'":'''}[m]));
         }
 
         window.onload = initMap;
