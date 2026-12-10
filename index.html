@@ -39,8 +39,8 @@
             color: #475569;
             font-size: 14px;
         }
-        .button-container.active .leaflet-pm-icon-paint::before,
-        .active .leaflet-pm-icon-paint::before {
+        .active .leaflet-pm-icon-paint::before,
+        .button-container.active .leaflet-pm-icon-paint::before {
             color: #ffffff; /* Turns white when active to contrast Geoman's blue background */
         }
     </style>
@@ -165,6 +165,7 @@
         let map, currentUser = null, activeDrawnLayer = null;
         let isSignUp = false;
         let circleMarkers = [];
+        let isPaintingKudzu = false;
 
         function getMarkerRadius(zoom) {
             return Math.max(3, Math.min(10, Math.round(zoom * 0.75 - 0.5)));
@@ -205,7 +206,7 @@
             // Dynamically scale circleMarker pins when zoom changes
             map.on('zoomend', updateMarkerRadii);
 
-            // Configure Geoman Drawing Toolbar
+            // Configure standard Geoman Drawing Toolbar
             map.pm.addControls({
                 position: 'topleft',
                 drawMarker: true,
@@ -220,44 +221,35 @@
                 removalMode: false
             });
 
-            // Add the custom "Paint Kudzu" Brush tool safely
-            try {
-                map.pm.Toolbar.copyDrawControl('Polygon', {
-                    name: 'PaintKudzu',
-                    block: 'draw',
-                    title: 'Paint Organic Kudzu Boundary',
-                    className: 'leaflet-pm-icon-paint'
-                });
-
-                // Safely apply styles using Geoman's native option setter
-                map.on('pm:drawstart', (e) => {
-                    if (e.shape === 'PaintKudzu') {
-                        map.pm.setGlobalOptions({
-                            pathOptions: { color: '#f59e0b', weight: 3, dashArray: '8, 8', fillColor: '#f59e0b', fillOpacity: 0.4 },
-                            templineStyle: { color: '#f59e0b', dashArray: '8, 8' },
-                            hintlineStyle: { color: '#f59e0b', dashArray: '8, 8' }
-                        });
+            // Add the custom "Paint Kudzu" Brush tool safely using an independent control action
+            map.pm.Toolbar.createCustomControl({
+                name: 'PaintKudzu',
+                block: 'draw',
+                title: 'Paint Organic Kudzu Boundary',
+                className: 'leaflet-pm-icon-paint',
+                toggle: true,
+                onClick: () => {
+                    if (isPaintingKudzu) {
+                        map.pm.disableDraw();
+                        isPaintingKudzu = false;
                     } else {
-                        // Ensure normal drawing tools don't inherit the kudzu styling
-                        map.pm.setGlobalOptions({
-                            pathOptions: { color: '#3388ff', weight: 3, dashArray: null, fillColor: '#3388ff', fillOpacity: 0.2 },
-                            templineStyle: { color: '#3388ff', dashArray: null },
-                            hintlineStyle: { color: '#3388ff', dashArray: '5,5' }
+                        isPaintingKudzu = true;
+                        // Use native Geoman API to pass dynamic custom options for this specific draw
+                        map.pm.enableDraw('Polygon', {
+                            pathOptions: { color: '#f59e0b', weight: 3, dashArray: '8, 8', fillColor: '#f59e0b', fillOpacity: 0.4 },
+                            templineStyle: { color: '#f59e0b', weight: 3, dashArray: '8, 8' },
+                            hintlineStyle: { color: '#f59e0b', weight: 3, dashArray: '8, 8' }
                         });
                     }
-                });
+                }
+            });
 
-                // Reset back to defaults when drawing finishes or cancels
-                map.on('pm:drawend', () => {
-                    map.pm.setGlobalOptions({
-                        pathOptions: { color: '#3388ff', weight: 3, dashArray: null, fillColor: '#3388ff', fillOpacity: 0.2 },
-                        templineStyle: { color: '#3388ff', dashArray: null },
-                        hintlineStyle: { color: '#3388ff', dashArray: '5,5' }
-                    });
-                });
-            } catch (err) {
-                console.error("Failed to inject custom Paint tool:", err);
-            }
+            // Clean up: Reset flag if drawing mode is toggled via other standard tools (like placing a normal marker) or canceled
+            map.on('pm:globaldrawmodetoggled', (e) => {
+                if (!e.enabled || e.shape !== 'Polygon') {
+                    isPaintingKudzu = false;
+                }
+            });
 
             // Handle shape drawing completion
             map.on('pm:create', (e) => {
@@ -270,12 +262,15 @@
                 
                 activeDrawnLayer = e.layer;
                 
-                // If they used the Paint Kudzu brush, auto-select the Kudzu category
-                if (e.shape === 'PaintKudzu') {
+                // If they used the custom Paint Kudzu brush, auto-select the Kudzu category
+                if (isPaintingKudzu && e.shape === 'Polygon') {
                     document.getElementById('entryType').value = 'kudzu';
                 }
 
                 document.getElementById('detailsModal').classList.remove('hidden');
+                
+                // Reset painting mode flag after shape finishes
+                isPaintingKudzu = false;
             });
 
             checkUser();
