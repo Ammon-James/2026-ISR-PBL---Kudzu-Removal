@@ -146,6 +146,7 @@
         let map, currentUser = null, activeDrawnLayer = null;
         let isSignUp = false;
         let circleMarkers = [];
+        let entriesLayerGroup = null;
 
         function getMarkerRadius(zoom) {
             return Math.max(3, Math.min(10, Math.round(zoom * 0.75 - 0.5)));
@@ -159,6 +160,45 @@
                 marker.setRadius(radius);
                 marker.setStyle({ weight });
             });
+        }
+
+        function computeRingArea(ring) {
+            if (!Array.isArray(ring) || ring.length < 3) return 0;
+            let area = 0;
+            for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+                const xi = ring[i][0], yi = ring[i][1];
+                const xj = ring[j][0], yj = ring[j][1];
+                area += (xj * yi) - (xi * yj);
+            }
+            return Math.abs(area) / 2;
+        }
+
+        function getGeometryArea(geometry) {
+            if (!geometry || !geometry.type) return -1;
+            if (geometry.type === 'Point' || geometry.type === 'MultiPoint') return -1;
+
+            if (geometry.type === 'Polygon') {
+                const rings = geometry.coordinates || [];
+                if (!rings.length) return 0;
+                let area = computeRingArea(rings[0]);
+                for (let i = 1; i < rings.length; i++) {
+                    area -= computeRingArea(rings[i]);
+                }
+                return Math.max(0, area);
+            }
+
+            if (geometry.type === 'MultiPolygon') {
+                return (geometry.coordinates || []).reduce((total, poly) => {
+                    if (!poly.length) return total;
+                    let area = computeRingArea(poly[0]);
+                    for (let i = 1; i < poly.length; i++) {
+                        area -= computeRingArea(poly[i]);
+                    }
+                    return total + Math.max(0, area);
+                }, 0);
+            }
+
+            return 0;
         }
 
         function initMap() {
@@ -182,6 +222,8 @@
                 noWrap: true,
                 attribution: '&copy; OpenStreetMap'
             }).addTo(map);
+
+            entriesLayerGroup = L.layerGroup().addTo(map);
 
             // Dynamically scale circleMarker pins when zoom changes
             map.on('zoomend', updateMarkerRadii);
@@ -287,11 +329,18 @@
 
             const listContainer = document.getElementById('entriesList');
             listContainer.innerHTML = '';
+            entriesLayerGroup.clearLayers();
+            circleMarkers = [];
+
+            // Sort largest-to-smallest so smaller polygons and pins render on top and remain clickable
+            const sortedEntries = [...data].sort((a, b) => {
+                return getGeometryArea(b.geometry) - getGeometryArea(a.geometry);
+            });
 
             const initialRadius = getMarkerRadius(map.getZoom());
             const initialWeight = initialRadius <= 4 ? 1 : 2;
 
-            data.forEach(entry => {
+            sortedEntries.forEach(entry => {
                 let color = '#3b82f6';
                 let catIcon = 'fa-circle-check';
                 let catTextClass = 'text-blue-400';
@@ -327,7 +376,9 @@
                         circleMarkers.push(marker);
                         return marker;
                     }
-                }).addTo(map);
+                }).addTo(entriesLayerGroup);
+
+                geoJsonLayer.bringToFront();
 
                 geoJsonLayer.bindPopup(`
                     <div class="p-3 bg-slate-900 text-white rounded-lg">
