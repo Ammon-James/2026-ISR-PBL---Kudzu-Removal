@@ -24,24 +24,6 @@
         #map { width: 100%; height: 100%; z-index: 1; }
         .leaflet-popup-content-wrapper { padding: 0; border-radius: 12px; overflow: hidden; }
         .leaflet-popup-content { margin: 0; width: 280px !important; }
-        
-        /* Custom Geoman Paintbrush Icon styling */
-        .leaflet-pm-icon-paint {
-            display: flex !important;
-            align-items: center;
-            justify-content: center;
-            background-image: none !important;
-        }
-        .leaflet-pm-icon-paint::before {
-            content: "\f1fc"; /* fa-paintbrush */
-            font-family: "Font Awesome 6 Free";
-            font-weight: 900;
-            color: #475569;
-            font-size: 14px;
-        }
-        .active .leaflet-pm-icon-paint::before {
-            color: #ffffff; /* Turns white when active to contrast Geoman's blue background */
-        }
     </style>
 </head>
 <body class="h-full bg-slate-900 text-slate-800 flex flex-col">
@@ -198,7 +180,7 @@
                 maxZoom: 19,
                 minZoom: 2,
                 noWrap: true,
-                attribution: '© OpenStreetMap'
+                attribution: '&copy; OpenStreetMap'
             }).addTo(map);
 
             // Dynamically scale circleMarker pins when zoom changes
@@ -219,28 +201,7 @@
                 removalMode: false
             });
 
-            // Add the custom "Paint Kudzu" Brush tool
-            map.pm.Toolbar.copyDrawControl('Polygon', {
-                name: 'PaintKudzu',
-                block: 'draw',
-                title: 'Paint Organic Kudzu Boundary',
-                className: 'leaflet-pm-icon-paint'
-            });
-
-            // Live-style the boundary as dashed and amber while drawing with the Paint Kudzu tool
-            map.on('pm:drawstart', (e) => {
-                if (e.shape === 'PaintKudzu') {
-                    e.workingLayer.setStyle({
-                        color: '#f59e0b',
-                        weight: 3,
-                        dashArray: '8, 8',
-                        fillColor: '#f59e0b',
-                        fillOpacity: 0.4
-                    });
-                }
-            });
-
-            // Handle shape drawing completion
+            // Handle shape drawing
             map.on('pm:create', (e) => {
                 if (!currentUser) {
                     alert('Please log in to save entries to the shared map.');
@@ -248,14 +209,7 @@
                     openAuthModal();
                     return;
                 }
-                
                 activeDrawnLayer = e.layer;
-                
-                // If they used the Paint Kudzu brush, auto-select the Kudzu category
-                if (e.shape === 'PaintKudzu') {
-                    document.getElementById('entryType').value = 'kudzu';
-                }
-
                 document.getElementById('detailsModal').classList.remove('hidden');
             });
 
@@ -376,17 +330,10 @@
                 }
 
                 const isPoint = entry.geometry.type === 'Point';
-                const isPolygon = entry.geometry.type === 'Polygon' || entry.geometry.type === 'MultiPolygon';
                 const geoIcon = isPoint ? 'fa-location-dot' : 'fa-draw-polygon';
 
                 const geoJsonLayer = L.geoJSON(entry.geometry, {
-                    style: () => ({ 
-                        color: color, 
-                        weight: 3, 
-                        fillOpacity: 0.4,
-                        // Ensure kudzu polygons keep their dashed outline when loaded from the database
-                        dashArray: (entry.type === 'kudzu' && isPolygon) ? '8, 8' : null
-                    }),
+                    style: () => ({ color: color, weight: 3, fillOpacity: 0.4 }),
                     pointToLayer: (feature, latlng) => {
                         const marker = L.circleMarker(latlng, {
                             radius: initialRadius,
@@ -468,7 +415,7 @@
         };
 
         function escapeHtml(str) {
-            return (str || '').replace(/[&<>"']/g, m => ({'&':'&','<':'<','>':'>','"':'"',"'":'''}[m]));
+            return (str || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));
         }
 
         window.onload = initMap;
