@@ -292,7 +292,27 @@
             const initialWeight = initialRadius <= 4 ? 1 : 2;
 
             data.forEach(entry => {
-                const color = entry.type === 'kudzu' ? '#f59e0b' : entry.type === 'livestock' ? '#10b981' : '#3b82f6';
+                let color = '#3b82f6';
+                let catIcon = 'fa-circle-check';
+                let catTextClass = 'text-blue-400';
+                let catBadgeClass = 'bg-blue-500/15 text-blue-400 border-blue-500/30';
+
+                if (entry.type === 'kudzu') {
+                    color = '#f59e0b';
+                    catIcon = 'fa-leaf';
+                    catTextClass = 'text-amber-400';
+                    catBadgeClass = 'bg-amber-500/15 text-amber-400 border-amber-500/30';
+                } else if (entry.type === 'livestock') {
+                    color = '#10b981';
+                    catIcon = 'fa-cow';
+                    catTextClass = 'text-emerald-400';
+                    catBadgeClass = 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30';
+                }
+
+                const geomType = entry.geometry?.type || '';
+                const isPoint = geomType === 'Point' || geomType === 'MultiPoint';
+                const geoIcon = isPoint ? 'fa-location-dot' : 'fa-draw-polygon';
+                const geoLabel = isPoint ? 'Pin' : 'Polygon';
 
                 const geoJsonLayer = L.geoJSON(entry.geometry, {
                     style: () => ({ color: color, weight: 3, fillOpacity: 0.4 }),
@@ -311,18 +331,28 @@
 
                 geoJsonLayer.bindPopup(`
                     <div class="p-3 bg-slate-900 text-white rounded-lg">
-                        <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-400">${entry.type}</span>
+                        <span class="text-[10px] font-bold uppercase tracking-wider ${catTextClass}">${escapeHtml(entry.type)}</span>
                         <h4 class="font-bold text-sm text-white">${escapeHtml(entry.title)}</h4>
                         <p class="text-xs text-slate-300 mt-1">${escapeHtml(entry.description || '')}</p>
                     </div>
                 `);
 
                 const card = document.createElement('div');
-                card.className = "bg-slate-800 p-3 rounded-xl border border-slate-700/60 cursor-pointer hover:border-emerald-500 transition-colors";
+                card.className = "bg-slate-800 p-3 rounded-xl border border-slate-700/60 cursor-pointer hover:border-emerald-500 transition-colors flex items-start gap-3 min-w-0";
                 card.innerHTML = `
-                    <h4 class="font-semibold text-sm text-slate-100">${escapeHtml(entry.title)}</h4>
-                    <span class="text-[10px] font-medium text-emerald-400 uppercase tracking-wider">${entry.type}</span>
-                    ${entry.description ? `<p class="text-xs text-slate-400 mt-1 line-clamp-2">${escapeHtml(entry.description)}</p>` : ''}
+                    <div class="w-8 h-8 rounded-lg border ${catBadgeClass} flex items-center justify-center shrink-0 mt-0.5">
+                        <i class="fa-solid ${catIcon} text-sm"></i>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center justify-between gap-2 mb-0.5">
+                            <span class="text-[10px] font-bold ${catTextClass} uppercase tracking-wider truncate">${escapeHtml(entry.type)}</span>
+                            <span class="inline-flex items-center gap-1 text-[10px] text-slate-400 shrink-0" title="${geoLabel}">
+                                <i class="fa-solid ${geoIcon}"></i>
+                            </span>
+                        </div>
+                        <h4 class="font-semibold text-sm text-slate-100 truncate" title="${escapeHtml(entry.title)}">${escapeHtml(entry.title)}</h4>
+                        ${entry.description ? `<p class="text-xs text-slate-400 mt-1 line-clamp-2 break-words">${escapeHtml(entry.description)}</p>` : ''}
+                    </div>
                 `;
                 card.onclick = () => {
                     map.fitBounds(geoJsonLayer.getBounds(), { maxZoom: 15 });
