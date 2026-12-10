@@ -145,6 +145,21 @@
 
         let map, currentUser = null, activeDrawnLayer = null;
         let isSignUp = false;
+        let circleMarkers = [];
+
+        function getMarkerRadius(zoom) {
+            return Math.max(3, Math.min(10, Math.round(zoom * 0.75 - 0.5)));
+        }
+
+        function updateMarkerRadii() {
+            const radius = getMarkerRadius(map.getZoom());
+            const weight = radius <= 4 ? 1 : 2;
+            circleMarkers = circleMarkers.filter(marker => map.hasLayer(marker));
+            circleMarkers.forEach(marker => {
+                marker.setRadius(radius);
+                marker.setStyle({ weight });
+            });
+        }
 
         function initMap() {
             // Define world boundaries to prevent panning into the void
@@ -167,6 +182,9 @@
                 noWrap: true,
                 attribution: '&copy; OpenStreetMap'
             }).addTo(map);
+
+            // Dynamically scale circleMarker pins when zoom changes
+            map.on('zoomend', updateMarkerRadii);
 
             // Configure Geoman Drawing Toolbar
             map.pm.addControls({
@@ -270,12 +288,63 @@
             const listContainer = document.getElementById('entriesList');
             listContainer.innerHTML = '';
 
+            // Sort data largest to smallest. 
+            // Leaflet stacks rendering in the order layers are added. Largest first ensures pins and smaller polygons sit on top and remain clickable.
+            data.sort((a, b) => {
+                function getBBoxArea(geom) {
+                    if (geom.type === 'Point') return 0;
+                    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+                    function traverse(arr) {
+                        if (typeof arr[0] === 'number') {
+                            if (arr[0] < minX) minX = arr[0];
+                            if (arr[0] > maxX) maxX = arr[0];
+                            if (arr[1] < minY) minY = arr[1];
+                            if (arr[1] > maxY) maxY = arr[1];
+                        } else {
+                            arr.forEach(traverse);
+                        }
+                    }
+                    traverse(geom.coordinates);
+                    return (maxX - minX) * (maxY - minY);
+                }
+                return getBBoxArea(b.geometry) - getBBoxArea(a.geometry);
+            });
+
+            const initialRadius = getMarkerRadius(map.getZoom());
+            const initialWeight = initialRadius <= 4 ? 1 : 2;
+
             data.forEach(entry => {
-                const color = entry.type === 'kudzu' ? '#f59e0b' : entry.type === 'livestock' ? '#10b981' : '#3b82f6';
+                // Determine styling based on type
+                let color = '#3b82f6'; // default blue
+                let catIcon = 'fa-check-circle';
+                let catColor = 'text-blue-500';
+
+                if (entry.type === 'kudzu') {
+                    color = '#f59e0b';
+                    catIcon = 'fa-leaf';
+                    catColor = 'text-amber-500';
+                } else if (entry.type === 'livestock') {
+                    color = '#10b981';
+                    catIcon = 'fa-cow';
+                    catColor = 'text-emerald-500';
+                }
+
+                const isPoint = entry.geometry.type === 'Point';
+                const geoIcon = isPoint ? 'fa-location-dot' : 'fa-draw-polygon';
 
                 const geoJsonLayer = L.geoJSON(entry.geometry, {
                     style: () => ({ color: color, weight: 3, fillOpacity: 0.4 }),
-                    pointToLayer: (feature, latlng) => L.circleMarker(latlng, { radius: 8, fillColor: color, color: '#ffffff', weight: 2, fillOpacity: 0.9 })
+                    pointToLayer: (feature, latlng) => {
+                        const marker = L.circleMarker(latlng, {
+                            radius: initialRadius,
+                            fillColor: color,
+                            color: '#ffffff',
+                            weight: initialWeight,
+                            fillOpacity: 0.9
+                        });
+                        circleMarkers.push(marker);
+                        return marker;
+                    }
                 }).addTo(map);
 
                 geoJsonLayer.bindPopup(`
@@ -287,11 +356,21 @@
                 `);
 
                 const card = document.createElement('div');
-                card.className = "bg-slate-800 p-3 rounded-xl border border-slate-700/60 cursor-pointer hover:border-emerald-500 transition-colors";
+                card.className = "bg-slate-800 p-3 rounded-xl border border-slate-700/60 cursor-pointer hover:border-emerald-500 transition-colors flex items-start space-x-3 min-w-0";
                 card.innerHTML = `
-                    <h4 class="font-semibold text-sm text-slate-100">${escapeHtml(entry.title)}</h4>
-                    <span class="text-[10px] font-medium text-emerald-400 uppercase tracking-wider">${entry.type}</span>
-                    ${entry.description ? `<p class="text-xs text-slate-400 mt-1 line-clamp-2">${escapeHtml(entry.description)}</p>` : ''}
+                    <div class="mt-0.5 shrink-0 ${catColor}">
+                        <i class="fa-solid ${catIcon} text-lg"></i>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center justify-between mb-0.5">
+                            <span class="text-[10px] font-bold ${catColor} uppercase tracking-wider">
+                                ${entry.type}
+                            </span>
+                            <i class="fa-solid ${geoIcon} text-slate-500 text-[10px]" title="${isPoint ? 'Marker' : 'Area'}"></i>
+                        </div>
+                        <h4 class="font-semibold text-sm text-slate-100 truncate">${escapeHtml(entry.title)}</h4>
+                        ${entry.description ? `<p class="text-xs text-slate-400 mt-1 line-clamp-2">${escapeHtml(entry.description)}</p>` : ''}
+                    </div>
                 `;
                 card.onclick = () => {
                     map.fitBounds(geoJsonLayer.getBounds(), { maxZoom: 15 });
